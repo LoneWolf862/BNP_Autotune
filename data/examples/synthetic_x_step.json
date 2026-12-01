@@ -1,0 +1,16 @@
+{
+  "trial_id": "synthetic-example-001",
+  "source": "synthetic",
+  "active_axis": "x",
+  "position_unit": "cm",
+  "nominal_sample_period_s": 0.1,
+  "kp_x": null,
+  "ki_x": null,
+  "kd_x": null,
+  "kp_y": null,
+  "ki_y": null,
+  "kd_y": null,
+  "controller_revision": "TBD",
+  "step_start_s": 0.2,
+  "notes": "Illustration only; not a PLC measurement"
+}

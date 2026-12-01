@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.coverage
+.idea/
+.vscode/
+.DS_Store
+# Keep a tiny named synthetic example; never commit unreviewed physical experiment archives.
+data/raw/
+data/processed/
+reports/
+plots/
+*.log

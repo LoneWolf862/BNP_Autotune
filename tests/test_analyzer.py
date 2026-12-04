@@ -108,8 +108,53 @@ class LoadingTests(unittest.TestCase):
         with self.assertRaises(OSError):
             load_trial(SAMPLE, Path(self.folder.name) / "missing.json")
 
+    def test_unrepresentable_numeric_metadata_has_validation_error(self):
+        self.write("0,0,0\n1,0,0\n2,1,0\n3,1,1\n")
+        self.path.with_suffix(".json").write_text(json.dumps({"kp_x": 10**400}))
+        with self.assertRaisesRegex(ValueError, "finite number"):
+            load_trial(self.path)
+
 
 class MetricTests(unittest.TestCase):
+    def test_settling_is_invariant_to_position_units(self):
+        for scale in (1e-13, 1, 1e13):
+            for direction in (1, -1):
+                trial = synthetic([0, 0, 0, .5, .8, .8, .8], direction=direction)
+                for channel in ("x_setpoint", "x_position"):
+                    trial.channels[channel][:] *= scale
+                with self.subTest(scale=scale, direction=direction):
+                    metrics = analyze_trial(trial, AnalysisConfig(reference_tolerance=0))["metrics"]
+                    self.assertEqual(metrics["settling_status"], "not_settled")
+                    self.assertIsNone(metrics["settling_time_s"])
+
+    def test_tiny_positive_and_negative_steps_keep_rise_direction(self):
+        for direction in (1, -1):
+            trial = synthetic(direction=direction)
+            for channel in ("x_setpoint", "x_position"):
+                trial.channels[channel][:] *= 1e-200
+            with self.subTest(direction=direction):
+                metrics = analyze_trial(trial, AnalysisConfig(reference_tolerance=0))["metrics"]
+                self.assertAlmostEqual(metrics["rise_time_s"], 1.6)
+
+    def test_small_time_scale_does_not_relax_required_settling_hold(self):
+        trial = synthetic(time=[i * 1e-14 for i in range(7)])
+        metrics = analyze_trial(trial, AnalysisConfig(minimum_settled_duration_s=1e-12))["metrics"]
+        self.assertEqual(metrics["settling_status"], "insufficient_observation")
+        self.assertIsNone(metrics["settling_time_s"])
+
+    def test_floating_point_boundary_still_settles(self):
+        metrics = analyze_trial(synthetic([0, 0, 0, .5, .98, 1.02, .98]))["metrics"]
+        self.assertEqual(metrics["settling_time_s"], 2)
+
+    def test_unrepresentable_final_window_has_validation_error(self):
+        with self.assertRaisesRegex(ValueError, "window.*representable"):
+            analyze_trial(synthetic(), AnalysisConfig(steady_state_window_s=1e-20))
+
+    def test_overflowing_metric_has_validation_error(self):
+        trial = synthetic(x_servo_v=[0, 0, 1e308, 1e308, 1e308, 1e308, 1e308])
+        with self.assertRaisesRegex(ValueError, "numeric range"):
+            analyze_trial(trial)
+
     def test_positive_and_negative_linear_response(self):
         for direction in (1, -1):
             with self.subTest(direction=direction):
@@ -353,6 +398,23 @@ class ExportAndCliTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "raw input"):
                 export_report({}, directory, (source,))
             self.assertEqual(source.read_bytes(), SAMPLE.read_bytes())
+
+    def test_export_rejects_aliased_report_files_before_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            json_path = Path(directory) / "metrics.json"
+            json_path.write_text("previous report")
+            (Path(directory) / "metrics.csv").hardlink_to(json_path)
+            with self.assertRaisesRegex(ValueError, "Output paths.*same file"):
+                export_report(analyze_trial(synthetic()), directory)
+            self.assertEqual(json_path.read_text(), "previous report")
+
+    def test_cli_short_window_reports_error_before_creating_outputs(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(main([str(SAMPLE), "--output-dir", directory,
+                                   "--steady-state-window-s", "1e-20"]), 1)
+            self.assertIn("window", error.getvalue())
+            self.assertNotIn("Traceback", error.getvalue())
+            self.assertFalse((Path(directory) / "metrics.json").exists())
 
     def test_generated_example_directions_and_nonsettling_status(self):
         results = {name: analyze_trial(load_trial(ROOT / f"data/examples/synthetic_{name}.csv"))

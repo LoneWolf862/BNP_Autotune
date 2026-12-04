@@ -4,7 +4,7 @@
 
 ## Project concept
 
-Build a reusable Python tool that evaluates step responses from an existing PLC-controlled **ball-and-plate** rig. Two position-feedback loops regulate ball **X and Y position**; current logic appears to be PD with no visible integral term reported. Each loop requests a servo angle using an analog voltage. Begin with supervised **X-axis PD** trials while maintaining a fixed, stable Y controller. Eventually tune Y and study X/Y coupling and full PID. See the evidence distinctions in [PLC_INTEGRATION.md](PLC_INTEGRATION.md).
+Build a reusable Python tool that evaluates step responses from an existing PLC-controlled **ball-and-plate** rig. Two position-feedback loops regulate ball **X and Y position**; the reviewed screenshots show PD paths with filtering and no integral term in the captured regions. Each loop requests a servo angle using an analog voltage. Begin with supervised **X-axis PD** trials while maintaining a fixed, stable Y controller. Eventually tune Y and study X/Y coupling and full PID. See the evidence distinctions in [PLC_INTEGRATION.md](PLC_INTEGRATION.md).
 
 ## Phase 1 delivery status
 

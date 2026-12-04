@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "analyzer_version": "0.1.0",
+  "analyzer_version": "0.1.1",
   "trial_id": "synthetic-negative",
   "source": "synthetic",
   "active_axis": "x",

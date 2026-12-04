@@ -15,7 +15,7 @@ Phase 1 is implemented for synthetic/offline validation. No hardware tests have 
 
 ## Next milestones
 
-1. Obtain screenshots/full controller routine and verify PD block connections, error sign, timing, filters, offsets, limits and calibration.
+1. Complete the screenshot review with the full controller routine and block property dialogs. SUB input order and error-driven derivative paths are now documented; timing, filters, SSUM coefficients/X bias, overall polarity, limits and calibration remain unknown.
 2. Obtain an actual offline recording with units, source, applied X/Y gains and controller revision; review quality flags and metric conventions with the operator.
 3. Build a repeated-trial dataset and comparison report: filtering, sorting, aggregation, two engineering questions, and an explicit policy for invalid/non-settling trials.
 4. Verify all CSE 310 Data Analysis requirements using the exact class rubric before submission.

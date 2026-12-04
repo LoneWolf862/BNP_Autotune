@@ -1,6 +1,6 @@
 # Safety & Experiment Control Boundaries
 
-**Phase 1:** strictly offline CSV/JSON analysis and plotting. Current hardware logic appears PD from reported screenshot observations; full PID remains a future objective. Report flags and supplied voltage bounds are diagnostics, not safety enforcement or authorization to test gains.
+**Phase 1:** strictly offline CSV/JSON analysis and plotting. Reviewed screenshots show PD paths with filtering; full PID remains a future objective. The visible enable/HLL blocks do not establish verified interlocks, safe disable behavior or output limits. Report flags and supplied voltage bounds are diagnostics, not safety enforcement or authorization to test gains.
 
 **This project will eventually influence physical hardware.** Optimizer outputs are recommendations, not commands to execute without review.
 

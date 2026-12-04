@@ -1,6 +1,6 @@
 # BNP AutoTune — Offline Data and Result Contract
 
-**Analyzer/export schema: 1.0.** The CSV names are the existing proposed offline contract; actual PLC tag mappings and physical calibration remain TBD. Files under `data/examples/` are synthetic.
+**Analyzer/export schema: 1.0; analyzer 0.1.1.** The CSV names are the existing proposed offline contract. [Candidate symbolic tag mappings](PLC_INTEGRATION.md#candidate-offline-channel-mapping) are documented from the screenshots; actual acquisition/I/O mappings and calibration remain TBD. Files under `data/examples/` are synthetic.
 
 ## CSV input
 
@@ -77,6 +77,8 @@ All metrics use raw samples. Let `t0` be the first post-step timestamp, `r0` and
 
 Y reference changes flag confounded coupling interpretation. Y position without a reference still supports baseline-motion metrics; tracking metrics are null. Either servo command can be analyzed independently.
 
+Band/hold comparisons permit only relative floating-point roundoff (eight machine epsilons), not an absolute tolerance floor in physical units or seconds. A final averaging window too short to be represented at the recorded timestamps is rejected with a validation error; use a larger window. Calculations outside the finite numeric range are rejected before reports are written. Rescale the input units if needed, recording that conversion separately from immutable raw data.
+
 `settling_status` is `settled_within_record`, `not_settled` (final sample outside), or `insufficient_observation` (in band but too little observed hold). The latter two have `settling_time_s: null`. No finite recording proves future stability. Noise may produce an early rise crossing; Phase 1 uses first crossings without filtering/debouncing, and requires review of the plotted trace.
 
 ## Sampling and quality flags
@@ -93,6 +95,6 @@ Servo saturation diagnostics count post-step samples at or beyond supplied limit
 - Missing optional metric groups or unavailable scalar metrics are JSON `null`; never NaN/Infinity or artificial zero.
 - `metrics.csv`: one trial per file, fixed dotted metric/config/step/sampling columns. Optional group columns remain present and blank when unavailable. Metadata, input records, flags and limit arrays are JSON-encoded cells. Source and units are retained. These fields support later filtering, sorting and aggregation without introducing a scoring policy now.
 - `response.png`: measured/reference X, event, target/band; Y and servo panels when available. Every plot labels the declared source and recorded units.
-- CLI defaults to `reports/<CSV stem>/`; outputs may replace previous derived reports. CSV/metadata inputs are protected against direct, symlink and hard-link output collisions.
+- CLI defaults to `reports/<CSV stem>/`; outputs may replace previous derived reports. CSV/metadata inputs are protected against direct, symlink and hard-link output collisions. Output files must also be distinct from one another, including filesystem aliases.
 
 Breaking result-contract changes require a schema-version update. Compare trials only with compatible units, settings, durations, step definitions, and provenance.

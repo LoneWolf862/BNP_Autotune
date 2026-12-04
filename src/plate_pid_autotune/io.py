@@ -57,7 +57,11 @@ def load_rows(filename: str | Path) -> list[dict[str, float | None]]:
 
 
 def _number(value: object, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    try:
+        valid = not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+    except OverflowError:
+        valid = False
+    if not valid:
         raise ValueError(f"Metadata {name} must be a finite number")
     return float(value)
 

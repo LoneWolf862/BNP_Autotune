@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+import math
 
 import numpy as np
 
 from . import __version__
 from .models import AnalysisConfig, Trial
 from .steps import detect_step
+
+ROUNDING_RTOL = 8 * np.finfo(float).eps
 
 
 def integral(time: np.ndarray, values: np.ndarray) -> float:
@@ -16,6 +19,8 @@ def integral(time: np.ndarray, values: np.ndarray) -> float:
 
 
 def time_mean(time: np.ndarray, values: np.ndarray) -> float:
+    if len(time) < 2 or time[-1] <= time[0]:
+        raise ValueError("Averaging window must have a positive, representable duration")
     return integral(time, values) / float(time[-1] - time[0])
 
 
@@ -104,7 +109,29 @@ def _cross_axis(trial: Trial, index: int, flags: list[str]) -> dict | None:
     return result
 
 
+def _check_finite_result(value: object) -> None:
+    if isinstance(value, dict):
+        for item in value.values():
+            _check_finite_result(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _check_finite_result(item)
+    elif isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("Analysis exceeds the finite numeric range; rescale the input units")
+
+
 def analyze_trial(trial: Trial, config: AnalysisConfig | None = None) -> dict:
+    """Return finite metrics, or a validation error before any reports are written."""
+    try:
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            result = _analyze_trial(trial, config)
+    except (FloatingPointError, OverflowError) as exc:
+        raise ValueError("Analysis exceeds the finite numeric range; rescale the input units") from exc
+    _check_finite_result(result)
+    return result
+
+
+def _analyze_trial(trial: Trial, config: AnalysisConfig | None) -> dict:
     config = config or AnalysisConfig()
     step = detect_step(trial, config.reference_tolerance)
     channels = trial.channels
@@ -133,6 +160,8 @@ def analyze_trial(trial: Trial, config: AnalysisConfig | None = None) -> dict:
     ):
         flags.append("metadata_step_magnitude_mismatch")
     band = max(config.settling_absolute, config.settling_fraction * abs(step.amplitude))
+    if not math.isfinite(band) or band <= 0:
+        raise ValueError("Settling band is outside the numeric range; rescale the input units")
     initial_position = time_mean(time[:i], position[:i])
     initial_error = step.initial_reference - initial_position
     if abs(initial_error) > band:
@@ -142,7 +171,7 @@ def analyze_trial(trial: Trial, config: AnalysisConfig | None = None) -> dict:
 
     measured_change = step.target_reference - initial_position
     t10 = t90 = rise = None
-    if measured_change * step.amplitude <= 0:
+    if measured_change == 0 or np.sign(measured_change) != np.sign(step.amplitude):
         flags.append("rise_unavailable_initial_position_beyond_target")
     else:
         progress = (post_x - initial_position) / measured_change
@@ -159,7 +188,10 @@ def analyze_trial(trial: Trial, config: AnalysisConfig | None = None) -> dict:
     overshoot = max(0.0, float(np.max(direction * (post_x - step.target_reference))))
     # Inverse response relative to the initial reference, NOT ordinary target error.
     undershoot = max(0.0, float(np.max(-direction * (post_x - step.initial_reference))))
-    outside = np.flatnonzero(np.abs(post_x - step.target_reference) > band + 1e-12 * max(1, abs(step.amplitude)))
+    distance = np.abs(post_x - step.target_reference)
+    # Only permit relative floating-point roundoff at the boundary; an absolute
+    # epsilon would silently widen the physical band when position units shrink.
+    outside = np.flatnonzero((distance > band) & ~np.isclose(distance, band, rtol=ROUNDING_RTOL, atol=0))
     settled_start = int(outside[-1]) + 1 if len(outside) else 0
     # Do not claim an uninterrupted settled interval across a missing-sample gap.
     trailing_gaps = [int(g) - i + 1 for g in gap_indices if int(g) >= i + settled_start]
@@ -172,7 +204,10 @@ def analyze_trial(trial: Trial, config: AnalysisConfig | None = None) -> dict:
         observed_hold = 0.0
     else:
         observed_hold = float(post_t[-1] - post_t[settled_start])
-        if len(post_t) - settled_start < 2 or observed_hold + 1e-12 < config.minimum_settled_duration_s:
+        hold_too_short = observed_hold < config.minimum_settled_duration_s and not np.isclose(
+            observed_hold, config.minimum_settled_duration_s, rtol=ROUNDING_RTOL, atol=0
+        )
+        if len(post_t) - settled_start < 2 or hold_too_short:
             settling_status = "insufficient_observation"
         else:
             settling_status = "settled_within_record"
@@ -184,6 +219,8 @@ def analyze_trial(trial: Trial, config: AnalysisConfig | None = None) -> dict:
     if requested_window > duration:
         flags.append("steady_state_window_truncated")
     tail_start = float(max(step.time_s, post_t[-1] - requested_window))
+    if tail_start >= post_t[-1]:
+        raise ValueError("Steady-state window is too short to be representable at the recorded timestamps")
     error = channels["x_setpoint"][i:] - post_x
     # Include an interpolated boundary so a time window does not become sample-count weighted.
     tail_t = np.concatenate(([tail_start], post_t[post_t > tail_start]))
@@ -196,8 +233,8 @@ def analyze_trial(trial: Trial, config: AnalysisConfig | None = None) -> dict:
         "initial_position": initial_position, "initial_error": initial_error,
         "rise_time_s": rise,
         "rise_10_time_s": t10, "rise_90_time_s": t90,
-        "overshoot": overshoot, "overshoot_percent": 100 * overshoot / abs(step.amplitude),
-        "undershoot": undershoot, "undershoot_percent": 100 * undershoot / abs(step.amplitude),
+        "overshoot": overshoot, "overshoot_percent": 100 * (overshoot / abs(step.amplitude)),
+        "undershoot": undershoot, "undershoot_percent": 100 * (undershoot / abs(step.amplitude)),
         "settling_time_s": settling_time, "settling_status": settling_status,
         "settling_band": band, "observed_settled_duration_s": observed_hold,
         "steady_state_error": final_error,

@@ -29,10 +29,13 @@ def _flatten(value: dict, prefix: str = "") -> dict:
 
 def validate_output_paths(paths: list[Path], inputs: tuple[Path, ...]) -> None:
     """Protect raw inputs, including symlinks and hard links, before any write."""
-    for path in paths:
+    for index, path in enumerate(paths):
         for source in inputs:
             if path.resolve() == source.resolve() or (path.exists() and path.samefile(source)):
                 raise ValueError(f"Output would overwrite raw input: {path}")
+        for other in paths[:index]:
+            if path.resolve() == other.resolve() or (path.exists() and other.exists() and path.samefile(other)):
+                raise ValueError(f"Output paths refer to the same file: {path} and {other}")
 
 
 def export_report(report: dict, directory: str | Path, inputs: tuple[Path, ...] = ()) -> tuple[Path, Path]:

@@ -2,7 +2,7 @@
 
 ## Physical system and evidence
 
-One ball moves on a plate with separate X/Y position-feedback controllers. They appear to implement PD from the owner's screenshot observations. Servo voltage requests angle. The exact block wiring and feedback polarity have not been verified here; see [controller review](PLC_INTEGRATION.md). Initial work analyzes X while Y remains at a fixed baseline.
+One ball moves on a plate with separate X/Y position-feedback controllers. Reviewed screenshots show PD paths with a filter before and after each derivative block. Both SUB blocks form position minus reference; both derivative inputs come from that error. Servo voltage requests angle. See the [controller review and signal-flow diagram](PLC_INTEGRATION.md) for exact visible connections, gains, Y offset and enable/limit paths. Overall feedback polarity, hidden block settings and hardware calibration remain unverified. Initial work analyzes X while Y remains at a fixed baseline.
 
 ```text
 PLC: X/Y position feedback -> existing PD logic -> angle-command voltage -> plate
@@ -45,6 +45,8 @@ Required missing/non-finite measurements and invalid timestamps reject the trial
 Irregular sampling remains usable with actual time intervals. Large gaps flag uncertainty and reset a potential settling observation. A finite trace can only support settling **within the recorded interval**, not stability for all future time.
 
 The final-window error is always an estimate; non-settled windows are explicitly flagged. Missing metrics are null, not zero or an artificial penalty. Comparing different trial durations, step magnitudes, starting errors or voltage baselines needs an explicit later comparison policy.
+
+Settling comparisons allow only relative floating-point roundoff, so changing position units does not introduce an absolute band expansion. Unrepresentable time windows and overflowing calculations produce validation errors before output. Output paths are checked against both raw inputs and one another to prevent aliased JSON/CSV/PNG files from overwriting each other.
 
 ## Extension boundaries
 

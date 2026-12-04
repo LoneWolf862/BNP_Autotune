@@ -1,6 +1,6 @@
 # BNP AutoTune
 
-**Phase 1: offline step-response analyzer.** Python research software for a two-axis, single-ball **ball-and-plate** apparatus. The existing X/Y controllers appear to be **PD**, with no visible integral term reported. The long-term objective remains full PID tuning.
+**Phase 1: offline step-response analyzer.** Python research software for a two-axis, single-ball **ball-and-plate** apparatus. The supplied X/Y screenshots show **PD paths with filtering**, with no integral term visible in the captured regions. The long-term objective remains full PID tuning.
 
 Each position-feedback controller requests a servo **angle through command voltage**. Initial experiments tune X while keeping Y at a documented stable baseline and measuring Y disturbance. Python analyzes completed recordings; no PLC communication, gain writing, direct servo control, optimizer, or unattended experiments are implemented.
 
@@ -59,7 +59,7 @@ These are analytic illustrative curves, not a calibrated model of the plate or a
 - [Executed tests and synthetic example results](docs/VALIDATION.md).
 - [Requirements](docs/REQUIREMENTS.md), [roadmap](docs/ROADMAP.md), [experiment safety](docs/EXPERIMENT_SAFETY.md), [agent instructions](AGENTS.md).
 
-The reported gains and block list have not been independently verified against screenshots in this repository. Controller polarity, filter settings, calibration, timing, limits, and exact PLC details remain unresolved.
+The [reviewed controller screenshots](docs/PLC_INTEGRATION.md) establish `position - reference` at both SUB blocks and derivative paths driven by filtered error. Displayed gains are X Kp/Kd = 0.155/0.06 and Y Kp/Kd = 0.1/0.04; Y_Offset = 3.26 feeds SSUM.In4. Overall feedback polarity, SSUM settings/X bias, filters, calibration, timing, limits and exact PLC identity remain unresolved. These observations are not gain recommendations or hardware test results.
 
 ## CSE 310 and later research
 

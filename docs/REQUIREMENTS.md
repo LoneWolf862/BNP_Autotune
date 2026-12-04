@@ -1,10 +1,16 @@
-# Plate PID AutoTune — Requirements
+# BNP AutoTune — Requirements
 
-**Stage:** initial specification, before PLC documentation. **Language:** Python 3.x. **Use:** CSE 310 Data Analysis, plus longer-term controls engineering research.
+**Stage:** Phase 1 offline analyzer implemented; hardware logic verification pending. **Language:** Python 3.11+. **Use:** CSE 310 Data Analysis, plus longer-term controls engineering research.
 
 ## Project concept
 
-Build a reusable Python tool that evaluates step responses from an existing PLC-controlled **ball-and-plate** rig. Two independent PID loops regulate ball **X and Y position**; each loop requests a servo angle using an analog voltage. Begin with supervised **X-axis** step trials while maintaining a fixed, stable Y controller. Eventually tune Y and study X/Y coupling.
+Build a reusable Python tool that evaluates step responses from an existing PLC-controlled **ball-and-plate** rig. Two position-feedback loops regulate ball **X and Y position**; the reviewed screenshots show PD paths with filtering and no integral term in the captured regions. Each loop requests a servo angle using an analog voltage. Begin with supervised **X-axis PD** trials while maintaining a fixed, stable Y controller. Eventually tune Y and study X/Y coupling and full PID. See the evidence distinctions in [PLC_INTEGRATION.md](PLC_INTEGRATION.md).
+
+## Phase 1 delivery status
+
+R-001 through R-004 and R-008 are implemented for one offline X reference step per file, including optional Y/servo data, explicit unknown units, versioned JSON/CSV reports and Matplotlib plots. Raw samples are preserved; validation never silently repairs them. Tests and bundled demonstrations use synthetic data only. Exact definitions, limitations and quality flags are in [DATA_FORMAT.md](DATA_FORMAT.md).
+
+R-005/R-006 and the comparative part of R-007 remain **Phase 2**: trial filtering, sorting, aggregation and two engineering questions. Single-trial JSON/CSV is available now. No claim of full course-rubric compliance or hardware verification is made.
 
 ## Priority 0 — reproducible offline analysis (course MVP)
 

@@ -1,0 +1,16 @@
+{
+  "trial_id": "synthetic-positive",
+  "source": "synthetic",
+  "active_axis": "x",
+  "position_unit": "cm",
+  "position_sign_convention": "Synthetic coordinates; positive reference increases position",
+  "nominal_sample_period_s": 0.05,
+  "step_start_s": 1.0,
+  "step_magnitude": 1,
+  "kp_x": null,
+  "kd_x": null,
+  "kp_y": null,
+  "kd_y": null,
+  "controller_revision": "synthetic-analytic-curves-v1",
+  "notes": "Analytic illustration only. Voltage biases, timing and response shape are invented test fixtures, not hardware calibration or PD gain results."
+}

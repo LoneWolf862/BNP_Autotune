@@ -1,67 +1,53 @@
-# Architecture — Analysis First, Hardware Later
+# BNP AutoTune — Architecture
 
-## System under study
+## Physical system and evidence
 
-```text
- X setpoint ---> [X position PID] ---> [X servo angle/voltage] ---+
-                                                                   |
-                                                               [PLATE]
-                                                                   |---> ball X feedback
- Y setpoint ---> [Y position PID] ---> [Y servo angle/voltage] ---+---> ball Y feedback
-```
-
-Servo voltage is mapped to **angle**, not angular velocity. Exact mapping, feedback units and coupling are TBD. The axis controllers run on the PLC; Python does not replace them.
-
-## Proposed Python layers
+One ball moves on a plate with separate X/Y position-feedback controllers. They appear to implement PD from the owner's screenshot observations. Servo voltage requests angle. The exact block wiring and feedback polarity have not been verified here; see [controller review](PLC_INTEGRATION.md). Initial work analyzes X while Y remains at a fixed baseline.
 
 ```text
-recorded CSV + trial metadata
-        |
-        v
-  io / validation  ----> immutable raw trial archive
-        |
-        v
-     preprocessing  (flag missing, noisy, irregular, truncated signals)
-        |
-        v
-     metrics        (step detection, rise/overshoot/settling/IAE/effort)
-        |
-        +----> plots
-        +----> comparative trial table, filter, sort, aggregate
-        |
-        v
-     scoring / constrained optimization (later)
-        |
-        v
-     candidate recommendation (NOT applied automatically)
-        |
-        v
-    operator reviewed PLC adapter (future)
+PLC: X/Y position feedback -> existing PD logic -> angle-command voltage -> plate
+                                      |
+                             completed trial recording
+                                      |
+                       CSV + companion trial metadata
+                                      |
+                 io.py -> Trial -> steps.py -> metrics.py
+                                      |
+                         export.py + plots.py
+                                      |
+                         JSON / CSV / PNG via cli.py
 ```
 
-### Module boundaries (target architecture, not all implemented)
+No Python module communicates with the PLC. Recorded timestamps, not a presumed PLC task period, drive calculations.
 
-- `io.py` — read, validate, convert CSV/metadata to typed trial records.
-- `metrics.py` — deterministic step-response measurements with explicit edge cases.
-- `analysis.py` — filtering, sorting, aggregation and questions.
-- `plots.py` — visualization and report charts (optional plotting dependency).
-- `objective.py` — normalized constrained performance score.
-- `optimizer.py` — conventional and optional ML candidate selection.
-- `plc/` — future adapter; no initial gain-write API.
+## Implemented modules
 
-The starter currently contains a **small standard-library-only CLI**, not all of these modules. Keep computation independent of user interface so a future desktop view or web dashboard can reuse it.
+| File | Responsibility |
+|---|---|
+| `models.py` | Trial, step, and validated analysis configuration records |
+| `io.py` | CSV/JSON loading, finite numbers, timestamps, optional-channel completeness, source and input hashes |
+| `steps.py` | One commanded step between two stable reference plateaus; reject ramps/multiple steps |
+| `metrics.py` | Direction-aware response metrics, time-weighted windows, effort, Y disturbance, quality flags |
+| `plots.py` | Headless Matplotlib engineering plots; no signal modification |
+| `export.py` | Version 1.0 JSON and stable flattened metric columns in CSV; raw-path overwrite protection |
+| `cli.py` | Argument handling, orchestration, terminal summary, report output |
+| `__main__.py` | Module entry point and compatibility with original starter imports |
+| `plate_pid_autotune.py` | Existing source-checkout entry point |
 
-## Two-loop testing strategy
+NumPy handles arrays and interpolation; Matplotlib handles plots. Parsing uses the standard library. There is no need for pandas, SciPy, an ML framework, or a hardware SDK in Phase 1. Plotting imports are deferred until requested, and use the Agg canvas without a desktop GUI.
 
-- Keep Y loop in a documented stable configuration while tuning X; record `y_setpoint`, `y_position`, and `y_servo_v` alongside X.
-- Make X steps small and repeatable; initial and terminal conditions must be specified.
-- Compare several repeats per gain set to separate noise from real improvements.
-- Do not silently assume X and Y are uncoupled or perfectly calibrated.
+## Data flow and error handling
 
-## Optimization objective (future)
+Raw CSV/JSON are read-only inputs; loaded channel arrays are read-only. The analyzer creates derived results containing input SHA-256 hashes, the reported source, metadata, analyzer/schema versions, configuration and flags. Defaults are analysis conventions, not inferred hardware parameters.
 
-Potential objective: `J = w_s*S + w_o*O + w_e*E + w_u*U + w_c*C` where the features are **normalized** settling time, overshoot, integrated error, control effort and cross-axis motion. Gate on safety constraints before ranking. Metrics must be defined consistently across step size, duration, setpoint direction, and units.
+Required missing/non-finite measurements and invalid timestamps reject the trial. Absent optional columns are permitted. An optional column with any blank cells is excluded as a whole and flagged, while malformed/non-finite optional numeric values reject the input. No sample rows are dropped, sorted, imputed, smoothed, or resampled. The final averaging-window boundary and rise crossings use documented interpolation.
 
-## Data and state handling
+Irregular sampling remains usable with actual time intervals. Large gaps flag uncertainty and reset a potential settling observation. A finite trace can only support settling **within the recorded interval**, not stability for all future time.
 
-Raw trials are append-only inputs; derived results can be regenerated. A stable trial identifier should link data, metadata, code revision, measurement settings and plots. Do not cache or persist unsafe actuator commands as executable instructions.
+The final-window error is always an estimate; non-settled windows are explicitly flagged. Missing metrics are null, not zero or an artificial penalty. Comparing different trial durations, step magnitudes, starting errors or voltage baselines needs an explicit later comparison policy.
+
+## Extension boundaries
+
+Phase 2: `analysis.py` for filtering/sorting/aggregation of repeated trials, two engineering questions, and reproducible comparison tables. Keep raw and any future filtered signals distinct, document filter delay, and never silently use smoothing to improve reported performance.
+
+Later: separate `objective.py` and `optimizer.py` for normalized scoring and bounded candidate recommendations. Conventional offline search precedes Bayesian/Gaussian-process experiments. Future `plc/` acquisition and operator-approved gain interfaces need separate review, verified tags/timing, PLC-enforced limits, and hardware authorization. No placeholder hardware write or optimizer API is introduced now.

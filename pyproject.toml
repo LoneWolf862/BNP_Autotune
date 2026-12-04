@@ -4,10 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plate-pid-autotune"
-version = "0.0.1"
-description = "Offline ball-and-plate PID step-response analysis and future supervised autotuning"
+version = "0.1.0"
+description = "BNP AutoTune offline ball-and-plate step-response analysis"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["numpy>=1.26", "matplotlib>=3.8"]
+
+[project.scripts]
+bnp-autotune = "plate_pid_autotune.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

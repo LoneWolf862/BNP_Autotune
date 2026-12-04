@@ -1,0 +1,116 @@
+{
+  "schema_version": "1.0",
+  "analyzer_version": "0.1.0",
+  "trial_id": "synthetic-positive",
+  "source": "synthetic",
+  "active_axis": "x",
+  "position_unit": "cm",
+  "iae_unit": "cm*s",
+  "metadata": {
+    "trial_id": "synthetic-positive",
+    "source": "synthetic",
+    "active_axis": "x",
+    "position_unit": "cm",
+    "position_sign_convention": "Synthetic coordinates; positive reference increases position",
+    "nominal_sample_period_s": 0.05,
+    "step_start_s": 1.0,
+    "step_magnitude": 1,
+    "kp_x": null,
+    "kd_x": null,
+    "kp_y": null,
+    "kd_y": null,
+    "controller_revision": "synthetic-analytic-curves-v1",
+    "notes": "Analytic illustration only. Voltage biases, timing and response shape are invented test fixtures, not hardware calibration or PD gain results."
+  },
+  "inputs": [
+    {
+      "name": "synthetic_positive.csv",
+      "sha256": "a56b5d537e3625c3f50b401b5da2b6af6b0b3be68facaa2246d0c0b0d6f2fe68"
+    },
+    {
+      "name": "synthetic_positive.json",
+      "sha256": "021a7ef8fd1962d275bb1aeeba614e9d4631760965ad5c86c842500e941eb29b"
+    }
+  ],
+  "config": {
+    "reference_tolerance": 1e-09,
+    "settling_fraction": 0.02,
+    "settling_absolute": 0.0,
+    "minimum_settled_duration_s": 0.2,
+    "steady_state_window_s": null,
+    "gap_factor": 1.5
+  },
+  "step": {
+    "index": 20,
+    "time_s": 1.0,
+    "initial_reference": 0.0,
+    "target_reference": 1.0,
+    "amplitude": 1.0
+  },
+  "sampling": {
+    "samples": 161,
+    "median_period_s": 0.04999999999999982,
+    "min_period_s": 0.04999999999999982,
+    "max_period_s": 0.05000000000000071,
+    "gap_count": 0,
+    "post_step_duration_s": 7.0
+  },
+  "metrics": {
+    "initial_position": 0.0,
+    "initial_error": 0.0,
+    "rise_time_s": 0.43717952293620255,
+    "rise_10_time_s": 1.121398848944491,
+    "rise_90_time_s": 1.5585783718806936,
+    "overshoot": 0.126232471,
+    "overshoot_percent": 12.6232471,
+    "undershoot": 0.0,
+    "undershoot_percent": 0.0,
+    "settling_time_s": 1.5,
+    "settling_status": "settled_within_record",
+    "settling_band": 0.02,
+    "observed_settled_duration_s": 5.5,
+    "steady_state_error": 9.10607142856624e-07,
+    "steady_state_absolute_error": 1.281928571421938e-06,
+    "steady_state_window_start_s": 6.6,
+    "steady_state_window_end_s": 8.0,
+    "iae": 0.41347008147500003,
+    "final_position": 1.000000169,
+    "final_sample_error": -1.689999999943126e-07,
+    "control_effort_x": {
+      "baseline_v": 3.0000000000000004,
+      "baseline_source": "pre_step_time_mean",
+      "integrated_squared_deviation_v2_s": 0.023828776101318703,
+      "rms_deviation_v": 0.05834475873304266,
+      "peak_deviation_v": 0.39999999999999947,
+      "limits_v": null,
+      "at_or_beyond_limit_samples": null,
+      "outside_limit_samples": null
+    },
+    "control_effort_y": {
+      "baseline_v": 3.1999999999999997,
+      "baseline_source": "pre_step_time_mean",
+      "integrated_squared_deviation_v2_s": 0.0008099960421524275,
+      "rms_deviation_v": 0.010757031203240494,
+      "peak_deviation_v": 0.03748586899999973,
+      "limits_v": null,
+      "at_or_beyond_limit_samples": null,
+      "outside_limit_samples": null
+    },
+    "cross_axis_y": {
+      "position_unit": "cm",
+      "baseline_position": 0.0,
+      "peak_motion_from_baseline": 0.037485869,
+      "rms_motion_from_baseline": 0.010757031203240537,
+      "baseline_tracking_error": 0.0,
+      "pre_step_rms_tracking_error": 0.0,
+      "post_step_rms_tracking_error": 0.010757031203240537,
+      "peak_abs_tracking_error": 0.037485869,
+      "peak_tracking_error_change": 0.037485869,
+      "reference_changed": false
+    }
+  },
+  "quality_flags": [
+    "servo_limits_unknown:x",
+    "servo_limits_unknown:y"
+  ]
+}

@@ -1,58 +1,68 @@
-# Plate PID AutoTune
+# BNP AutoTune
 
-**Status: planning / Phase 0.** A Python project to analyze repeatable step responses and eventually tune PID gains on a two-axis, single-ball **ball-and-plate** apparatus. This is **not** the former ball-and-beam project.
+**Phase 1: offline step-response analyzer.** Python research software for a two-axis, single-ball **ball-and-plate** apparatus. The existing X/Y controllers appear to be **PD**, with no visible integral term reported. The long-term objective remains full PID tuning.
 
-The apparatus has separate X- and Y-position PID loops driving angle-commanded servos: servo input voltage represents commanded angle, **not motor speed**. Begin by tuning **X only**, with Y held at a known stable baseline and monitored for coupling. The choice of X is provisional; either single axis can be used without changing the analysis architecture.
+Each position-feedback controller requests a servo **angle through command voltage**. Initial experiments tune X while keeping Y at a documented stable baseline and measuring Y disturbance. Python analyzes completed recordings; no PLC communication, gain writing, direct servo control, optimizer, or unattended experiments are implemented.
 
-## Project outcomes
+## Run the analyzer
 
-1. Load step-response data locally, validate it, and generate useful plots and quantitative control metrics.
-2. Compare repeatable experiments using a defined scoring method and answer two analysis questions.
-3. Implement a conventional gain-search baseline against archived data/simulation, then explore Bayesian optimization as an optional extension.
-4. Later integrate safely with the existing PLC to run supervised hardware-in-the-loop experiments.
+Requires Python 3.11+ with NumPy and Matplotlib. In PowerShell, from this repository:
 
-**No hardware connection or controller-gain write is included in this starter package.** Real-time control remains on the PLC. Python is not a real-time controller.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe plate_pid_autotune.py data/examples/synthetic_x_step.csv
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+After installation, `bnp-autotune TRIAL.csv` or `python -m plate_pid_autotune TRIAL.csv` provides the same CLI. The original checkout entry point is retained.
+
+```powershell
+.\.venv\Scripts\python.exe plate_pid_autotune.py data/examples/synthetic_positive.csv --output-dir reports/positive
+.\.venv\Scripts\python.exe plate_pid_autotune.py data/examples/synthetic_negative.csv --output-dir reports/negative
+.\.venv\Scripts\python.exe plate_pid_autotune.py data/examples/synthetic_nonsettling.csv --output-dir reports/nonsettling
+```
+
+Each run writes `metrics.json`, `metrics.csv`, and `response.png`. Use `--no-plot` for metrics only, `--metadata PATH.json` to select a companion file, and `--help` for analysis tolerances and windows. By default metadata comes from the same-stem JSON and outputs go to `reports/<CSV stem>/`. Derived reports can be regenerated; raw input paths are protected from overwrite.
+
+## Implemented analysis
+
+- Strict CSV and metadata validation; clear errors for invalid numbers, duplicate/non-monotonic timestamps, malformed rows, missing required measurements, or ambiguous steps.
+- One positive or negative commanded X step between stable reference plateaus.
+- Interpolated 10–90% rise time, overshoot and inverse-response undershoot, settling status/time, final-window signed/absolute error, and IAE.
+- Baseline-relative servo effort in V²·s and RMS volts when commands are recorded; saturation flags only when limits are supplied.
+- Y baseline motion and reference tracking error where measurements permit.
+- X response, Y disturbance, and servo command plots on actual recorded timestamps.
+- Versioned JSON and stable CSV metric columns, including provenance, analysis settings, input hashes, and quality flags.
+
+Missing optional channels do not prevent X analysis. Missing metadata remains **unknown**, never implicitly experimental or synthetic. Non-settling and insufficiently observed responses have null settling times. Measurement noise is not smoothed away; gaps are flagged and can invalidate a claimed continuous settling hold.
+
+## Synthetic examples
+
+All checked-in datasets are **synthetic**. They do not demonstrate hardware performance or suggest gains. The original tiny fixture is preserved. Reproduce the longer positive, negative, and non-settling examples with:
+
+```powershell
+python scripts/generate_synthetic_examples.py
+```
+
+These are analytic illustrative curves, not a calibrated model of the plate or a PD controller simulation. Invented example voltages and sampling periods are not apparatus settings.
+
+![Synthetic positive X step](docs/examples/positive/response.png)
+
+[Negative-step plot](docs/examples/negative/response.png) · [Non-settling plot](docs/examples/nonsettling/response.png) · [Example JSON](docs/examples/positive/metrics.json)
 
 ## Documentation
 
-- [Requirements](docs/REQUIREMENTS.md) — scope, acceptance criteria, course evidence.
-- [Architecture](docs/ARCHITECTURE.md) — components and data flow.
-- [Data format](docs/DATA_FORMAT.md) — proposed CSV schema and metric definitions.
-- [Experiment safety](docs/EXPERIMENT_SAFETY.md) — boundaries before physical tests.
-- [Roadmap](docs/ROADMAP.md) — incremental milestones and deliverables.
-- [PLC integration questions](docs/PLC_INTEGRATION.md) — questions to resolve when the controller logic is available.
-- [Contributor/Codex instructions](AGENTS.md).
+- [Controller evidence and open hardware questions](docs/PLC_INTEGRATION.md).
+- [Architecture and source-file responsibilities](docs/ARCHITECTURE.md).
+- [CSV, metadata, metric definitions, export contract](docs/DATA_FORMAT.md).
+- [Executed tests and synthetic example results](docs/VALIDATION.md).
+- [Requirements](docs/REQUIREMENTS.md), [roadmap](docs/ROADMAP.md), [experiment safety](docs/EXPERIMENT_SAFETY.md), [agent instructions](AGENTS.md).
 
-## Planned workflow
+The reported gains and block list have not been independently verified against screenshots in this repository. Controller polarity, filter settings, calibration, timing, limits, and exact PLC details remain unresolved.
 
-```text
-PLC real-time X/Y PID -> locally recorded step trial -> exported CSV
-                                            |
-                                            v
-                                  Python validation and metrics
-                                            |
-                                      plots / report
-                                            |
-                                 offline optimization candidates
-                                            |
-                               operator-reviewed future PLC trial
-```
+## CSE 310 and later research
 
-## Try the starter analysis (illustrative synthetic data only)
+Phase 2 will add repeated-trial filtering, sorting, aggregation, and answers to engineering questions. Phase 1 exports retain the metadata and quantitative results needed for that work. Signal smoothing, ranking/scoring, conventional gain search, Bayesian/Gaussian-process optimization, and PLC integration are deferred. Verify the exact course rubric before final submission; this implementation alone does not establish full module compliance.
 
-This package includes a minimal, offline CSV reader and basic first-pass calculations. The sample under `data/examples/` is **synthetic**, not a measurement and not suitable for tuning hardware.
-
-```bash
-python plate_pid_autotune.py data/examples/synthetic_x_step.csv
-python -m unittest discover -s tests -v
-```
-
-The starter uses Python's standard library only. The proposed later plotting / data analysis / optimization dependencies are **not installed or required yet**; evaluate NumPy, pandas, Matplotlib, SciPy, and an optimization library when justified. The starter calculations are intentionally limited, not a finished autotuner.
-
-## CSE 310 — Data Analysis
-
-Target: a reproducible dataset of trials, cleaning/filtering, sorting, aggregation, answers to at least two engineering questions, and visualizations/analysis. Map the final implementation to the professor's **exact** module rubric before submission, rather than assuming this plan alone establishes compliance. Record actual work performed and source/video evidence.
-
-## Naming / licensing
-
-Proposed repo: `LoneWolf862/plate-pid-autotune` (suggested project name **Plate PID AutoTune**). No license has been selected; choose one intentionally before public distribution.
+Repository: `LoneWolf862/BNP_Autotune`. The existing Python package/import name `plate_pid_autotune` is retained for compatibility. No license has been selected.

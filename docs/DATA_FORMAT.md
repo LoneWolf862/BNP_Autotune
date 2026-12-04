@@ -1,59 +1,98 @@
-# Data Contract and Metric Definitions (Provisional)
+# BNP AutoTune — Offline Data and Result Contract
 
-This is a **proposed** offline data contract; revise once actual PLC tags/sample capture are known. Do **not** represent synthetic example data as hardware measurements.
+**Analyzer/export schema: 1.0.** The CSV names are the existing proposed offline contract; actual PLC tag mappings and physical calibration remain TBD. Files under `data/examples/` are synthetic.
 
-## Per-sample CSV
+## CSV input
 
-| Column | Meaning | Unit |
+| Column | Required | Meaning / units |
 |---|---|---|
-| `time_s` | monotonic elapsed time after recording start | seconds |
-| `x_setpoint` | commanded ball X position | TBD physical unit; metadata must specify |
-| `x_position` | observed ball X position | same as X setpoint |
-| `y_setpoint` | commanded ball Y position | TBD physical unit |
-| `y_position` | observed ball Y position | same as Y setpoint |
-| `x_servo_v` | servo position-request command | volts |
-| `y_servo_v` | servo position-request command | volts |
+| `time_s` | Yes | Nonnegative elapsed seconds, strictly increasing |
+| `x_setpoint` | Yes | Commanded X ball position |
+| `x_position` | Yes | Measured X ball position, same units as X reference |
+| `y_setpoint` | No | Commanded Y ball position |
+| `y_position` | No | Measured Y ball position, same units as Y reference |
+| `x_servo_v` | No | X servo angle-command voltage [V] |
+| `y_servo_v` | No | Y servo angle-command voltage [V] |
 
-**Required:** time and X setpoint/position for the initial analysis. Y and servo channels are highly recommended and required for coupling/effort metrics. The example CSV includes all seven columns. Record calibration and scaling separately; do not silently mix inches, centimeters, degrees and volts.
+UTF-8 (optional BOM), header row, comma-separated numeric fields. Extra columns are ignored; duplicate headers and inconsistent row lengths are errors. Required numeric values must be finite and present. Duplicate, decreasing, negative or non-finite timestamps are errors; the program does not sort input rows.
 
-## Suggested companion metadata (`trial.json` or trial manifest)
+Optional columns may be absent. Any blank cell in an optional column excludes that entire channel and adds `incomplete_optional_channel:<name>`; other metrics remain available. Non-numeric/non-finite values in any recognized channel are errors. Blank physical lines are ignored by the CSV reader; missing observations must be evident from timestamps or empty cells.
+
+At least two samples before and two at/after one X step are required. The first observed departure from the initial reference marks the event; all pre/post reference samples must each form a stable plateau within `reference_tolerance` (default 1e-9 position units). Plateau medians define initial/target reference. Amplitude must exceed twice the tolerance. Ramps, multiple steps, and trials starting after the step are rejected. Split multi-event recordings into separate documented derived trials while preserving the raw archive.
+
+## Companion metadata
+
+Automatically read `trial.json` beside `trial.csv`, or specify `--metadata`. Omitted metadata permits analysis with source/units explicitly unknown. An explicitly requested missing file is an error.
 
 ```json
 {
-  "trial_id": "synthetic-example-001",
-  "source": "synthetic",
+  "trial_id": "experiment-identifier",
+  "source": "unknown",
   "active_axis": "x",
-  "position_unit": "cm",
-  "nominal_sample_period_s": 0.1,
+  "position_unit": null,
+  "position_sign_convention": null,
+  "nominal_sample_period_s": null,
   "kp_x": null,
-  "ki_x": null,
   "kd_x": null,
+  "ki_x": null,
   "kp_y": null,
-  "ki_y": null,
   "kd_y": null,
+  "ki_y": null,
   "controller_revision": "TBD",
-  "step_start_s": 0.2,
-  "notes": "Illustration only; not a PLC measurement"
+  "step_start_s": null,
+  "step_magnitude": null,
+  "x_servo_baseline_v": null,
+  "y_servo_baseline_v": null,
+  "x_servo_limits_v": null,
+  "y_servo_limits_v": null,
+  "notes": "Unknown values are null, not fabricated."
 }
 ```
 
-Unknown values must be `null` or marked TBD, **not invented numbers**.
+- `source`: `synthetic`, `experimental`, or `unknown`. This records the provider's declaration, not independent validation. Names alone do not establish provenance.
+- `active_axis`: X only in Phase 1. Y stays at a fixed baseline during intended experiments.
+- `position_unit`: a shared physical unit; `x_position_unit` and `y_position_unit` override it per axis. Unknown units are labeled unknown; no conversion or dimensional calibration is inferred.
+- Numeric gains, cadence, step information, baselines and limits may be omitted/null. Known cadence must be positive; limits must be a finite `[lower, upper]` pair. Gain sign conventions are not invented or constrained by the analyzer.
+- Step time/magnitude metadata is checked against detected CSV values and discrepancies are flagged; it does not override the data.
+- Baseline voltage is an analysis reference, not necessarily neutral. Limits are supplied diagnostic values, not PLC safety enforcement.
+- Extra metadata (operator, date, revision, abort/intervention notes, filter settings) is preserved in exports. Phase 1 does not interpret free-text abort notes as validated safety status.
 
-## Metric conventions (initial proposal)
+## Metric definitions
 
-- **Step amplitude** `Δr = target_reference − initial_reference`; verify nonzero and compute from stable windows rather than one noisy sample. Support positive **and negative** steps.
-- **Rise time** for a step starting at `t0`: elapsed time between first reliable 10% and 90% progress crossings relative to initial ball position and target change. Report separately if the initial measured position differs appreciably from the initial reference.
-- **Overshoot**: maximum position excursion *past* the target in the step direction, expressed as a percentage of `abs(Δr)`; also consider absolute units. Negative-direction steps use sign-normalized error.
-- **Settling time**: earliest time after which **every remaining sample** stays within a documented band (e.g., ±2% of step magnitude or an absolute minimum sensor tolerance). If the recording ends prematurely or the response leaves the band later, report not settled. Finite duration alone cannot prove infinite-horizon stability.
-- **Steady-state error**: mean reference minus measured position over a documented final-time window; distinguish signed and absolute error.
-- **IAE**: integrate `abs(setpoint - position)` over the post-step period using actual sample intervals (trapezoids).
-- **Control effort**: use a defined signal such as integral of squared deviation of servo command from center/neutral (not simply raw volts, which has bias). Specify baseline and units.
-- **Cross-axis disturbance**: absolute or RMS `y_position − y_setpoint` during X trials, compared to pre-step baseline.
+All metrics use raw samples. Let `t0` be the first post-step timestamp, `r0` and `r1` the reference plateau medians, `A = r1-r0`, and `s = sign(A)`. Integration is the trapezoidal sum on **actual timestamps**. Post-step integrals run from `t0` to the final sample; the unobserved interval before `t0` is not guessed.
 
-## Quality flags
+| Metric | Definition |
+|---|---|
+| Initial position/error | Time-weighted pre-step position `x0`; signed error `r0-x0`. Flag appreciable initial error and changing pre-step position. |
+| Rise time [s] | `t90-t10` using progress `(x-x0)/(r1-x0)`, with linear interpolation at the first upward 10% and 90% crossings at/after `t0`. Threshold times are absolute recorded seconds. If the first post-step sample is already at/past 10%, the rise is left-censored (null), not assumed instantaneous. Missing thresholds or starting beyond the target also produce null with a reason. |
+| Overshoot | `max(0, max(s*(x-r1)))`; percent is `100*overshoot/abs(A)`. |
+| Undershoot | Inverse response beyond the **initial reference**, `max(0, max(-s*(x-r0)))`; percent uses `abs(A)`. This is not the normal initial distance to target or a secondary dip below the target. |
+| Settling band | Half-width `max(settling_fraction*abs(A), settling_absolute)`; defaults 2% and 0 position units. This is a configurable analysis choice, not sensor accuracy. |
+| Settling time [s] | First in-band **sample** after the last out-of-band sample, relative to `t0`, with every remaining sample in band. Require at least two samples and `minimum_settled_duration_s` (default 0.2 s) of observed hold. No between-sample settling interpolation. |
+| Steady-state error | Time-weighted signed mean `reference-position` over the final 20% of post-step duration, or `--steady-state-window-s`. An interpolated start boundary makes the window time-based. Oversized requested windows are clipped/flagged. |
+| Steady-state absolute error | Trapezoidal mean of absolute errors in that same final window; not the absolute signed mean. A window not entirely observed settled is flagged. |
+| IAE | Trapezoidal sum of sample `abs(x_setpoint-x_position)`, in position-unit·s. |
+| Servo effort | Integral `(u-u_baseline)^2 dt` in V²·s, RMS deviation [V], and peak absolute deviation [V]. Baseline is supplied metadata or the pre-step time mean; baseline source is exported. This is a command-activity proxy, **not electrical energy or motor velocity**. |
+| Y disturbance | Peak/RMS `y_position-pre_step_mean(y_position)`. If Y reference exists, also baseline `y_position-y_setpoint`, pre/post RMS tracking error, peak absolute error, and peak change from baseline error. |
 
-Examples: missing data, time not monotonic, insufficient pre/post samples, saturated voltage, ball outside safe region, intervention, trial timeout, no settled period. Flag these distinctly; do not include failed trials in rank scores without an explicit penalty policy.
+Y reference changes flag confounded coupling interpretation. Y position without a reference still supports baseline-motion metrics; tracking metrics are null. Either servo command can be analyzed independently.
 
-## Test dataset policy
+`settling_status` is `settled_within_record`, `not_settled` (final sample outside), or `insufficient_observation` (in band but too little observed hold). The latter two have `settling_time_s: null`. No finite recording proves future stability. Noise may produce an early rise crossing; Phase 1 uses first crossings without filtering/debouncing, and requires review of the plotted trace.
 
-The checked-in example is **synthetic and tiny**, designed to exercise input parsing and preliminary calculation. Production metrics require full-length, representative PLC datasets and verified units.
+## Sampling and quality flags
+
+Intervals varying by more than 5% from the median flag irregular sampling. Known nominal cadence is checked with the same relative tolerance. A gap exceeds `gap_factor` (default 1.5) times the supplied nominal period or, when absent, the median. The reported median is descriptive, **not a verified PLC task period**. Uniformly missing samples cannot be detected without a known cadence.
+
+Gaps flag integral/interpolation uncertainty and restart any candidate continuous settling hold after the last gap within it. Metrics still use trapezoids across the gap; they are estimates, not recovered measurements. Other flags cover unknown provenance/units/limits, incomplete optional channels, metadata disagreement, initial error, missing/censored rise, insufficient/non-settling response, unsettled final windows, changing Y reference and servo limits.
+
+Servo saturation diagnostics count post-step samples at or beyond supplied limits and separately outside limits. Unknown limits yield null counts; flat voltages alone do not prove saturation. No safety-region or controller-stability certification is performed.
+
+## Machine-readable outputs
+
+- `metrics.json`: `schema_version`, `analyzer_version`, `trial_id`, `source`, `active_axis`, units, preserved `metadata`, input names/SHA-256 hashes, `config`, `step`, `sampling`, `metrics`, `quality_flags`.
+- Missing optional metric groups or unavailable scalar metrics are JSON `null`; never NaN/Infinity or artificial zero.
+- `metrics.csv`: one trial per file, fixed dotted metric/config/step/sampling columns. Optional group columns remain present and blank when unavailable. Metadata, input records, flags and limit arrays are JSON-encoded cells. Source and units are retained. These fields support later filtering, sorting and aggregation without introducing a scoring policy now.
+- `response.png`: measured/reference X, event, target/band; Y and servo panels when available. Every plot labels the declared source and recorded units.
+- CLI defaults to `reports/<CSV stem>/`; outputs may replace previous derived reports. CSV/metadata inputs are protected against direct, symlink and hard-link output collisions.
+
+Breaking result-contract changes require a schema-version update. Compare trials only with compatible units, settings, durations, step definitions, and provenance.

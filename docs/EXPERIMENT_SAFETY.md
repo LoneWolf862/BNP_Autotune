@@ -1,5 +1,7 @@
 # Safety & Experiment Control Boundaries
 
+**Phase 1:** strictly offline CSV/JSON analysis and plotting. Current hardware logic appears PD from reported screenshot observations; full PID remains a future objective. Report flags and supplied voltage bounds are diagnostics, not safety enforcement or authorization to test gains.
+
 **This project will eventually influence physical hardware.** Optimizer outputs are recommendations, not commands to execute without review.
 
 ## Before running live trials
@@ -15,7 +17,7 @@
 
 ## Safe architecture
 
-1. Real-time PID, output limits, fault monitoring and stop action live in PLC/hardware.
+1. Real-time PD/PID, output limits, fault monitoring and stop action live in PLC/hardware.
 2. Python analyzes completed data **offline** at first.
 3. Later integration may propose bounded gains; all requests need explicit operator authorization and PLC-side verification.
 4. PLC records test data locally at its deterministic cadence; Python retrieves completed trials using a verified handshake.

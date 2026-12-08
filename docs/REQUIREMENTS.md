@@ -1,6 +1,6 @@
 # BNP AutoTune — Requirements
 
-**Stage:** Phase 1 offline analyzer implemented; hardware logic verification pending. **Language:** Python 3.11+. **Use:** CSE 310 Data Analysis, plus longer-term controls engineering research.
+Python 3.11+. The immediate milestone is CompactLogix 5380 communication, supervised step requests and two-axis acquisition. The offline analyzer supports this milestone and the original course work. The long-term performance measure is elapsed time through five locations with a continuous three-second dwell at each.
 
 ## Project concept
 
@@ -30,9 +30,9 @@ R-005/R-006 and the comparative part of R-007 remain **Phase 2**: trial filterin
 - **R-103** Investigate Bayesian optimization / Gaussian-process surrogate modeling as an optional ML strategy; log uncertainty, candidate bounds, and why a suggestion was selected.
 - **R-104** Compare optimizer recommendations against held-out/repeated experiment outcomes; do not claim ML outperforms baseline without evidence.
 
-## Priority 2 — supervised PLC integration (requires later specification)
+## Current commissioning requirements
 
-- **R-201** PLC owns the deterministic control task and experiment data acquisition (target sample period **TBD**). Python reads completed datasets through a documented handshake; avoid assuming polling at 1 kHz is reliable.
+- **R-201** PLC owns the deterministic control task and timed trial acquisition (sample period TBD). Python reads completed datasets through the [trial handshake](PLC_TRIAL.md). PC-timed polling supports initial inspection.
 - **R-202** Gain writes and tests require reviewed limits, stable reset conditions, an operator authorization step, PLC-side guard conditions, and a safe abort/fault path.
 - **R-203** Track both axes even when tuning one to detect coupling; stop/reject trials that leave the approved safe area.
 - **R-204** Record the exact controller implementation including sample times, derivative filtering, anti-windup, saturation, scaling and sign; algorithm comparisons are meaningless without this.

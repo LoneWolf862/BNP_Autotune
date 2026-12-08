@@ -1,4 +1,12 @@
-# Phase 1 Validation — 2026-12-04
+# Validation
+
+## CompactLogix commissioning client, 2026-12-08
+
+Version 0.2.0 was installed on the dedicated Windows PC with Python 3.12.16 and pycomm3 1.2.14. All 63 unittest cases passed. The 14 commissioning tests use an in-memory endpoint, including scratch-tag write verification, a missing tag, PC read timing, interrupted capture, stale arm IDs, rejected requests, acknowledgement loss, inconsistent buffers and a frozen request-to-analyzer round trip. The installed analyzer also processed the synthetic positive step. The dependency check passed.
+
+The PC was disconnected from the rig. The PLC program, live communication, analog channel mapping, timing and physical response still require commissioning.
+
+## Phase 1 validation, 2026-12-04
 
 Validation performed for analyzer 0.1.1 on Windows with Python 3.12.3, NumPy 2.5.5 and Matplotlib 3.11.2 in the repository-local `.venv`. These are the versions exercised, not a hardware/software compatibility certification for all supported Python versions.
 

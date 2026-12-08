@@ -18,12 +18,15 @@ PLC: X/Y position feedback -> existing PD logic -> angle-command voltage -> plat
                          JSON / CSV / PNG via cli.py
 ```
 
-No Python module communicates with the PLC. Recorded timestamps, not a presumed PLC task period, drive calculations.
+The PC communicates over EtherNet/IP to a named CompactLogix 5380. During commissioning it can observe existing tags with a PC clock. In a supervised trial the periodic PLC task timestamps both axes and publishes frozen buffers. The analyzer uses the clock identified in each recording.
 
 ## Implemented modules
 
 | File | Responsibility |
 |---|---|
+| `plc_cli.py` | Optional pycomm3 connection, read-only tag probe and trial commands |
+| `plc_record.py` | PC-timed read-only commissioning capture with per-read timing windows |
+| `plc_trial.py` | Single-request trial handshake, frozen-buffer download and raw-file publication |
 | `models.py` | Trial, step, and validated analysis configuration records |
 | `io.py` | CSV/JSON loading, finite numbers, timestamps, optional-channel completeness, source and input hashes |
 | `steps.py` | One commanded step between two stable reference plateaus; reject ramps/multiple steps |
@@ -52,4 +55,4 @@ Settling comparisons allow only relative floating-point roundoff, so changing po
 
 Phase 2: `analysis.py` for filtering/sorting/aggregation of repeated trials, two engineering questions, and reproducible comparison tables. Keep raw and any future filtered signals distinct, document filter delay, and never silently use smoothing to improve reported performance.
 
-Later: separate `objective.py` and `optimizer.py` for normalized scoring and bounded candidate recommendations. Conventional offline search precedes Bayesian/Gaussian-process experiments. Future `plc/` acquisition and operator-approved gain interfaces need separate review, verified tags/timing, PLC-enforced limits, and hardware authorization. No placeholder hardware write or optimizer API is introduced now.
+Use repeated measurements to define scoring and bounded candidate recommendations. The [trial interface](PLC_TRIAL.md) defines PLC ownership of execution and permits for each trial. A future optimizer can propose parameters after verification of timing, bounds and fault behavior on the rig.

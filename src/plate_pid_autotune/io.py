@@ -118,6 +118,10 @@ def load_trial(filename: str | Path, metadata_path: str | Path | None = None) ->
         companion = None
     metadata = load_metadata(companion)
     flags = []
+    if metadata.get("acquisition") == "host_poll":
+        flags.append("pc_timed_tag_observations")
+    if metadata.get("trial_outcome") in ("aborted", "interrupted"):
+        flags.append("incomplete_trial_exclude_from_comparisons")
     channels = {}
     for name in (*REQUIRED, *OPTIONAL):
         if name not in rows[0]:

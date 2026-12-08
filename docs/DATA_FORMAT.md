@@ -1,6 +1,8 @@
 # BNP AutoTune — Offline Data and Result Contract
 
-**Analyzer/export schema: 1.0; analyzer 0.1.1.** The CSV names are the existing proposed offline contract. [Candidate symbolic tag mappings](PLC_INTEGRATION.md#candidate-offline-channel-mapping) are documented from the screenshots; actual acquisition/I/O mappings and calibration remain TBD. Files under `data/examples/` are synthetic.
+Export schema 1.0, analyzer 0.2.0. The analyzer accepts the same CSV fields for both acquisition methods. Files under `data/examples/` are synthetic. Physical channel mappings and calibration require verification against the running project. [Candidate symbolic tag mappings](PLC_INTEGRATION.md#candidate-offline-channel-mapping)
+
+`bnp-plc record` adds `read_start_s` and `read_end_s` and labels host polling in metadata. The analyzer flags PC-timed observations. The frozen PLC buffer uses elapsed controller microseconds converted to seconds and records the applied controller settings. Both acquisition paths carry the outcome in JSON. The analyzer flags aborted or interrupted trials for exclusion from performance comparisons when the surviving samples are sufficient to analyze a step.
 
 ## CSV input
 

@@ -1,8 +1,6 @@
 # Safety & Experiment Control Boundaries
 
-**Phase 1:** strictly offline CSV/JSON analysis and plotting. Reviewed screenshots show PD paths with filtering; full PID remains a future objective. The visible enable/HLL blocks do not establish verified interlocks, safe disable behavior or output limits. Report flags and supplied voltage bounds are diagnostics, not safety enforcement or authorization to test gains.
-
-**This project will eventually influence physical hardware.** Optimizer outputs are recommendations, not commands to execute without review.
+The commissioning client reads existing tags and can request one supervised X step through the [PLC trial interface](PLC_TRIAL.md). Implement and verify the PLC-side guards, transition and recovery behavior on the school workstation before enabling that interface. The visible enable/HLL blocks in the screenshots leave the actual interlocks and output limits unresolved.
 
 ## Before running live trials
 
@@ -18,8 +16,8 @@
 ## Safe architecture
 
 1. Real-time PD/PID, output limits, fault monitoring and stop action live in PLC/hardware.
-2. Python analyzes completed data **offline** at first.
-3. Later integration may propose bounded gains; all requests need explicit operator authorization and PLC-side verification.
+2. Python records PC-timed observations for initial mapping and analyzes completed data offline.
+3. A tuning request needs a locally armed trial and PLC-side validation of the complete candidate.
 4. PLC records test data locally at its deterministic cadence; Python retrieves completed trials using a verified handshake.
 5. The Y-axis remains controlled and its motion monitored while X gains are adjusted. Abort on unsafe deviations.
 

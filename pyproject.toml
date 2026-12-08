@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plate-pid-autotune"
-version = "0.1.1"
+version = "0.2.0"
 description = "Ball-and-plate step-response acquisition and analysis"
 requires-python = ">=3.11"
 dependencies = ["numpy>=1.26", "matplotlib>=3.8"]

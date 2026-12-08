@@ -6,7 +6,7 @@
 
 The shown regions contain separate X/Y **PD paths with filtering** and no visible integral term. This establishes what is drawn, not the absence of integral action or additional logic elsewhere in the PLC. It is not a stability assessment or a hardware test.
 
-Owner-confirmed context: one ball on a two-axis plate; each controller regulates ball position and requests a servo **angle through voltage**, not motor velocity. Initial experiments tune X while keeping Y at a documented stable baseline. Python remains offline.
+Owner-confirmed context: one ball on a two-axis plate with an Allen-Bradley CompactLogix 5380, 5069-IF8 and 5069-OF4 modules. Each controller regulates ball position and requests a servo angle through voltage. Initial experiments tune X while keeping Y at a documented stable baseline. See the [commissioning guide](COMMISSIONING.md) for PC communications.
 
 ## Connections verified directly from the screenshots
 
@@ -87,11 +87,11 @@ Record `X_kp/X_kd/Y_kp/Y_kd` in the corresponding trial metadata only after conf
 
 ## Unknowns required before hardware integration
 
-1. **PLC identity and timing:** vendor/model, firmware, software revision, task/scan period, execution order, DERV time basis, logging timestamp source and whether export is synchronous with the control task.
+1. **PLC identity and timing:** full 5069 controller catalog number, firmware, software revision, task/scan period, execution order, DERV time basis, logging timestamp source and whether export is synchronous with the control task.
 2. **Scaling and geometry:** SCL raw/scaled endpoints, sensor model/validity, X/Y position units, coordinate origin/direction, safe plate rectangle and ball-loss behavior.
 3. **Control parameters:** all four LPF configurations, DERV equation and gain units, SSUM coefficients/signs/internal offsets, any hidden integral/other controller terms, enable/reset/hold behavior, mode transitions and current applied baseline gains.
 4. **Actuation:** HLL high/low bounds and alarm semantics, downstream analog scaling, physical voltage limits, voltage-to-servo-angle and servo-to-plate-angle mappings, axis polarity, any rate limits and linkage geometry. No X neutral/bias value is established by the image.
 5. **Safety:** approved gain/step/duration/edge limits, PLC-enforced rejection and abort logic, E-stop/manual recovery, safe disable behavior, sensor-loss handling, device-owner approval and Y disturbance limits.
-6. **Recording and future interface:** approved local logging/export method, buffer capacity/freeze behavior, trial identity, operator/interventions, applied gains and revision. Future handshake tags and protocol remain TBD; Python polling is not a substitute for deterministic PLC acquisition.
+6. **Recording and interface:** verify the proposed [handshake and frozen-buffer contract](PLC_TRIAL.md), local logging clock, buffer capacity, operator/interventions, applied gains and revision in the school project.
 
-The two shown position loops do not rule out additional servo/internal loops or PLC logic outside the capture. Obtain the full routine and block property dialogs plus one real offline recording with units before adding hardware integration. Python safety checks and HLL alarm labels alone are not physical protection or authorization to run trials.
+The full routines and block properties are needed to map the live trial interface. Obtain one baseline recording with units to verify the measurements.

@@ -1,8 +1,14 @@
 # BNP AutoTune
 
-**Phase 1: offline step-response analyzer.** Python research software for a two-axis, single-ball **ball-and-plate** apparatus. The supplied X/Y screenshots show **PD paths with filtering**, with no integral term visible in the captured regions. The long-term objective remains full PID tuning.
+Python tools to measure and tune a two-axis ball-and-plate rig controlled by an Allen-Bradley CompactLogix 5380 with 5069-IF8 and 5069-OF4 modules. Each position loop requests a servo angle through command voltage. The reviewed X/Y routines show proportional and filtered derivative paths. The first experiment steps X with the current stable gains, holds Y fixed and records both coordinates.
 
-Each position-feedback controller requests a servo **angle through command voltage**. Initial experiments tune X while keeping Y at a documented stable baseline and measuring Y disturbance. Python analyzes completed recordings; no PLC communication, gain writing, direct servo control, optimizer, or unattended experiments are implemented.
+## Start at the rig
+
+1. Follow the [Ethernet and tag commissioning guide](docs/COMMISSIONING.md) to connect this PC, read tags with `bnp-plc probe` and capture an operator-commanded step with `bnp-plc record`. Python uses the free pycomm3 driver. Studio 5000 stays on the school workstation.
+2. Implement the [one-step interface](docs/PLC_TRIAL.md) on the school workstation for PLC-timed acquisition. The PC commands `status`, `step` and `fetch` support a locally armed trial, optional X gain and filter changes, and a frozen two-axis recording. Hardware commissioning is pending.
+3. Analyze a complete recording with `bnp-autotune` as below. Compare repeatable large steps by settling time, overshoot and Y disturbance before introducing a gain optimizer.
+
+The eventual pattern has five target locations with three uninterrupted seconds inside the agreed position tolerance at each. The minimum dwell time is 15 seconds. Faster travel and settling reduce the time above that floor. The target coordinates, two-axis tolerance and timing start/finish rules still need to be recorded.
 
 ## Run the analyzer
 
@@ -59,10 +65,10 @@ These are analytic illustrative curves, not a calibrated model of the plate or a
 - [Executed tests and synthetic example results](docs/VALIDATION.md).
 - [Requirements](docs/REQUIREMENTS.md), [roadmap](docs/ROADMAP.md), [experiment safety](docs/EXPERIMENT_SAFETY.md), [agent instructions](AGENTS.md).
 
-The [reviewed controller screenshots](docs/PLC_INTEGRATION.md) establish `position - reference` at both SUB blocks and derivative paths driven by filtered error. Displayed gains are X Kp/Kd = 0.155/0.06 and Y Kp/Kd = 0.1/0.04; Y_Offset = 3.26 feeds SSUM.In4. Overall feedback polarity, SSUM settings/X bias, filters, calibration, timing, limits and exact PLC identity remain unresolved. These observations are not gain recommendations or hardware test results.
+The [reviewed controller screenshots](docs/PLC_INTEGRATION.md) establish `position - reference` at both SUB blocks and derivative paths driven by filtered error. Overall feedback polarity, SSUM settings/X bias, filter parameters, calibration, timing and limits need verification on the running project.
 
 ## CSE 310 and later research
 
-Phase 2 will add repeated-trial filtering, sorting, aggregation, and answers to engineering questions. Phase 1 exports retain the metadata and quantitative results needed for that work. Signal smoothing, ranking/scoring, conventional gain search, Bayesian/Gaussian-process optimization, and PLC integration are deferred. Verify the exact course rubric before final submission; this implementation alone does not establish full module compliance.
+Repeated-trial comparison and bounded gain search follow on-rig commissioning. The existing analyzer exports retain the quantitative results needed for later course and optimization work.
 
 Repository: `LoneWolf862/BNP_Autotune`. The existing Python package/import name `plate_pid_autotune` is retained for compatibility. No license has been selected.

@@ -8,11 +8,11 @@ Read `README.md` and all files under `docs/` before major changes.
 - Reviewed screenshots show **PD paths with filtering** and no integral term in the captured regions. Both SUB blocks form `position - reference`, and their outputs feed the derivative paths through LPFs. Full PID tuning remains a later objective. Overall feedback polarity and hidden block settings remain unverified; see `docs/PLC_INTEGRATION.md`.
 - Each PID drives an **angle-commanded servo**, where command voltage maps to a position/angle; never describe it as velocity-controlled.
 - Tune **one axis at a time** initially. Keep the other loop stable and measure cross-axis disturbance.
-- Visible symbolic tags and block connections are documented, but PLC vendor/model, tag addresses/I/O mappings, exact control equations, sample cadence, limits and calibration remain **TBD**. Do not invent them or infer an X offset from displayed values.
+- The owner confirmed an Allen-Bradley CompactLogix 5380 with 5069-IF8 and 5069-OF4 modules. Verify firmware, port mode, tag scopes/I/O mappings, sample cadence, limits and calibration at the rig. Do not infer an X offset from displayed values.
 
 ## Current scope
 
-Offline CSV validation, filtering, performance metrics, graphs, repeated-trial comparison. Safe optimization comes later, and PLC communication last.
+Current milestone: commission PC-to-PLC communication, record a baseline X reference step, and support supervised gain/filter trials through the interface in docs/PLC_TRIAL.md. Keep the offline analyzer usable without the driver. Later work includes repeated-trial comparison, bounded optimization and the five-location dwell pattern.
 
 ## Safety and data integrity
 

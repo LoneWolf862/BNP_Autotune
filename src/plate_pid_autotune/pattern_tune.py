@@ -8,6 +8,7 @@ import struct
 import sys
 
 from .pattern import GAINS, SETTINGS, score_capture
+from .pattern_laps import score_laps
 
 
 def plc_real(value):
@@ -103,8 +104,9 @@ def main(argv):
     parser = argparse.ArgumentParser(prog="bnp-autotune pattern")
     sub = parser.add_subparsers(dest="operation", required=True)
     score = sub.add_parser("score", help="Measure the X-only leg including Y disturbance")
+    laps = sub.add_parser("laps", help="Time the five SW_6 moves and check the under-20-second goal")
     search = sub.add_parser("next", help="Choose one one-axis candidate for local approval")
-    for cmd in (score, search):
+    for cmd in (score, laps, search):
         cmd.add_argument("captures", nargs="+", help="Raw pattern directories in chronological order")
         cmd.add_argument("--max-gap", type=float, default=.15, help="Maximum edge observation window (seconds)")
     search.add_argument("--parameter", choices=GAINS[:5], default="X_kp")
@@ -113,6 +115,10 @@ def main(argv):
     search.add_argument("--change", type=float, required=True, help="Approved maximum change per trial")
     args = parser.parse_args(argv)
     try:
+        if args.operation == "laps":
+            report = [score_laps(path, args.max_gap) for path in args.captures]
+            print(json.dumps(report, indent=2, allow_nan=False))
+            return int(any(item["issues"] for item in report))
         captures = [score_capture(path, args.max_gap) for path in args.captures]
         if args.operation == "next":
             report = recommend(captures, args.parameter, args.lower, args.upper, args.change)

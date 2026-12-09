@@ -9,7 +9,8 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from plate_pid_autotune.pattern import AUTO_PATTERN, BOOLS, PROFILE, TAGS, record_pattern, score_capture
+from plate_pid_autotune.pattern import AUTO_PATTERN, BOOLS, LIMIT_TAGS, PROFILE, TAGS, record_pattern, score_capture
+from plate_pid_autotune.pattern_laps import TARGETS, score_laps
 from plate_pid_autotune.pattern_tune import candidate, plc_real, recommend
 
 
@@ -119,27 +120,62 @@ class PatternTests(unittest.TestCase):
         report = recommend(baseline, "X_kp", .16, .2, .01)
         self.assertGreater(report["proposed_value"], report["best_measured"])
 
+    def lap_rows(self, samples):
+        template = self.rows()[0]
+        sequence = [4] + [i for i in range(5) for _ in range(samples)] * 2 + [0]
+        rows = []
+        for index, state in enumerate(sequence):
+            t = index * .05
+            x, y = TARGETS[state]
+            rows.append(dict(template, time_s=t+.001, read_start_s=t, read_end_s=t+.002,
+                             x_setpoint=x, y_setpoint=y, x_position=x, y_position=y))
+        return rows
+
+    def test_lap_goal_accounts_for_timestamp_uncertainty(self):
+        for samples, verdict in ((79, "under goal"), (80, "timing overlaps goal"), (81, "at or above goal")):
+            rows = self.lap_rows(samples)
+            rows[5]["LAMP_5_G"] = 1
+            result = score_laps(self.save(rows).path)
+            self.assertFalse(result["issues"])
+            self.assertEqual(len(result["laps"]), 2)
+            lap = result["laps"][0]
+            self.assertAlmostEqual(lap["lap_s"], 5*samples*.05)
+            self.assertEqual(lap["goal_result"], verdict)
+            self.assertEqual(lap["moves"][0]["limit_samples"]["LAMP_5_G"], 1)
+
+    def test_laps_exclude_invalid_sequences_modes_and_partial_laps(self):
+        for fault in (dict(HOA=0), dict(x_setpoint=99), dict(X_kp=.5)):
+            rows = self.lap_rows(75)
+            rows[50].update(fault)
+            result = score_laps(self.save(rows).path)
+            self.assertEqual(len(result["laps"]), 1)
+            self.assertTrue(result["issues"])
+        self.assertFalse(score_laps(self.save(self.lap_rows(75)[:200]).path)["laps"])
+
     def test_read_only_recorder_to_score(self):
         rows = self.rows()
+        fields = TAGS | LIMIT_TAGS
         class Reader:
             info = {"serial": "FAKE"}
-            tags = {tag: {} for tag in TAGS.values()}
+            tags = {tag: {} for tag in fields.values()}
 
             def read(self, *tags):
                 self.assert_tags(tags)
                 row = rows.pop(0)
-                return [SimpleNamespace(value=bool(row[k]) if k in BOOLS else row[k], error=None)
-                        for k in TAGS]
+                return [SimpleNamespace(value=bool(row[k]) if k in BOOLS else row.get(k, 1.23), error=None)
+                        for k in fields]
 
         plc = Reader()
-        plc.assert_tags = lambda tags: self.assertEqual(tuple(TAGS.values()), tags)
+        plc.assert_tags = lambda tags: self.assertEqual(tuple(fields.values()), tags)
         times = [0.]
         for row in rows:
             times.extend([row["time_s"], row["read_start_s"], row["read_end_s"]])
         with patch("plate_pid_autotune.plc_record.time.perf_counter", side_effect=times), \
                 patch("plate_pid_autotune.plc_record.time.sleep"):
-            record_pattern(plc, self.root / "raw", 90, .05, None, "fixture", 1)
+            record_pattern(plc, self.root / "raw", 90, .05, None, "fixture", 1, command_traces=True)
         self.assertFalse(rows)
         capture = score_capture(self.root / "raw")
         self.assertFalse(capture.issues)
         self.assertEqual(len(capture.legs), 1)
+        with (capture.path / "trial.csv").open() as raw:
+            self.assertEqual(next(csv.DictReader(raw))["X_limit_Out"], "1.23")

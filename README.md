@@ -8,9 +8,9 @@ For the V0.2 project, use the [supervised pattern tuner](docs/PATTERN_TUNING.md)
 
 1. Follow the [Ethernet and tag commissioning guide](docs/COMMISSIONING.md) to connect this PC, read tags with `bnp-plc probe` and capture an operator-commanded step with `bnp-plc record`. Python uses the free pycomm3 driver. Studio 5000 stays on the school workstation.
 2. Implement the [one-step interface](docs/PLC_TRIAL.md) on the school workstation for PLC-timed acquisition. The PC commands `status`, `step` and `fetch` support a locally armed trial, optional X gain and filter changes, and a frozen two-axis recording. Hardware commissioning is pending.
-3. Analyze a dedicated single-step recording with `bnp-autotune` as below. For a whole SW_6 capture, use `bnp-autotune pattern score` and `pattern next`.
+3. Analyze a dedicated single-step recording with `bnp-autotune` as below. Use `bnp-autotune pattern laps CAPTURE` for the full SW_6 lap and the under-20-second goal, `pattern score` for the X leg, and `pattern next` for supervised one-parameter proposals.
 
-The SW_6 pattern has five target locations and a three-second dwell at each. The minimum total dwell time is 15 seconds. Faster travel and settling reduce the time above that floor. The pattern tuner measures one repeatable X leg using the chart's two-axis tolerance. Final validation still needs a complete pattern run with agreed start and finish events.
+The SW_6 pattern has five target locations and a three-second dwell at each. The minimum total dwell time is 15 seconds. The lap timer measures all five legs between equivalent reference edges in continuous Auto operation. The gain search isolates one X leg. Confirm the event's official start and finish for a timed run from rest.
 
 ## Run the analyzer
 

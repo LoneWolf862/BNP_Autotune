@@ -18,15 +18,19 @@ BOOLS = ("HOA", *SWITCHES, *ALARMS)
 TAGS = dict(zip(FIELDS, (PROGRAM + t for t in ("X_ref", "X_pos", "Y_ref", "Y_pos"))))
 TAGS.update({t: PROGRAM + t for t in (*SETTINGS, "HOA")})
 TAGS.update({t: t for t in (*SWITCHES, *ALARMS)})
+LIMIT_TAGS = {f"{axis}_limit_{member}": f"{PROGRAM}{block}.{member}"
+              for axis, block in (("X", "HLL_01"), ("Y", "HLL_02"))
+              for member in ("In", "Out", "LowLimit", "HighLimit")}
 AUTO_PATTERN = dict(HOA=1, SW_1=1, SW_2=1, SW_3=0, SW_4=0, SW_5=0, SW_6=1, E_STOP=0)
 DWELL = 3.0
 
 
-def record_pattern(plc, output, duration, period, unit, revision, leg_count=None):
+def record_pattern(plc, output, duration, period, unit, revision, leg_count=None, command_traces=False):
     if leg_count is not None and leg_count < 1:
         raise ValueError("Requested leg count must be positive")
     catalogue = {name.casefold(): name for name in plc.tags}
-    tags = [catalogue.get(name.casefold(), name) for name in TAGS.values()]
+    fields = TAGS | LIMIT_TAGS if command_traces else TAGS
+    tags = [catalogue.get(name.casefold(), name) for name in fields.values()]
     prior = None
     pending = False
     observed = 0
@@ -42,7 +46,7 @@ def record_pattern(plc, output, duration, period, unit, revision, leg_count=None
         prior = row
         return observed >= leg_count
 
-    return record(plc, tags, output, duration, period, unit, revision, fields=tuple(TAGS),
+    return record(plc, tags, output, duration, period, unit, revision, fields=tuple(fields),
                   bool_fields=BOOLS, profile=PROFILE,
                   stop_after_sample=reached_count if leg_count else None)
 
@@ -89,24 +93,22 @@ def score_leg(rows, max_gap):
     }
 
 
-def score_capture(folder, max_gap=.15):
-    folder = Path(folder)
+def capture_metadata(folder, max_gap):
     if not math.isfinite(max_gap) or max_gap <= 0:
         raise ValueError("The maximum timing window must be finite and positive")
     meta = json.loads((folder / "trial.json").read_text(encoding="utf-8"))
     if meta.get("capture_profile") != PROFILE:
         raise ValueError(f"{folder} needs a pattern-record capture")
-    issues, legs = [], []
-    if meta.get("trial_outcome") != "recorded":
-        issues.append("acquisition was interrupted")
+    return meta
+
+
+def capture_rows(folder):
     with (folder / "trial.csv").open(newline="", encoding="utf-8-sig") as stream:
         reader = csv.DictReader(stream)
         columns = ("time_s", "read_start_s", "read_end_s", *TAGS)
         if not set(columns).issubset(reader.fieldnames or ()):
             raise ValueError(f"{folder} is missing required capture channels")
-        previous, pending, count = None, [], 0
-        initial_settings = None
-        changed_settings = False
+        previous = None
         for count, raw in enumerate(reader, 1):
             try:
                 row = {key: float(raw[key]) for key in columns}
@@ -119,24 +121,38 @@ def score_capture(folder, max_gap=.15):
                     raise ValueError("nonmonotonic group timestamps")
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"{folder} sample {count}: {exc}") from exc
-            current_settings = tuple(row[k] for k in SETTINGS)
-            if initial_settings is None:
-                initial_settings = current_settings
-            elif current_settings != initial_settings:
-                changed_settings = True
-            if pending:
-                pending.append(row)
-                if not at(row, -6, -6):
-                    try:
-                        if not at(row, -6, 6.2):
-                            raise ValueError("unexpected exit reference")
-                        legs.append(score_leg(pending, max_gap))
-                    except ValueError as exc:
-                        issues.append(f'X edge near {pending[1]["time_s"]:.2f} s: {exc}')
-                    pending = []
-            elif previous and at(previous, 6.3, -6) and at(row, -6, -6):
-                pending = [previous, row]
+            yield row
             previous = row
+
+
+def score_capture(folder, max_gap=.15):
+    folder = Path(folder)
+    meta = capture_metadata(folder, max_gap)
+    issues, legs = [], []
+    if meta.get("trial_outcome") != "recorded":
+        issues.append("acquisition was interrupted")
+    previous, pending, count = None, [], 0
+    initial_settings = None
+    changed_settings = False
+    for count, row in enumerate(capture_rows(folder), 1):
+        current_settings = tuple(row[k] for k in SETTINGS)
+        if initial_settings is None:
+            initial_settings = current_settings
+        elif current_settings != initial_settings:
+            changed_settings = True
+        if pending:
+            pending.append(row)
+            if not at(row, -6, -6):
+                try:
+                    if not at(row, -6, 6.2):
+                        raise ValueError("unexpected exit reference")
+                    legs.append(score_leg(pending, max_gap))
+                except ValueError as exc:
+                    issues.append(f'X edge near {pending[1]["time_s"]:.2f} s: {exc}')
+                pending = []
+        elif previous and at(previous, 6.3, -6) and at(row, -6, -6):
+            pending = [previous, row]
+        previous = row
     if pending:
         issues.append("recording ended during a target leg; record through the next Y move")
     if count != meta.get("sample_count"):

@@ -58,6 +58,15 @@
 </style>
 <main>
   <h1>PLC routine whiteboard</h1>
+  <figure id="under-20">
+    <figcaption><h2>Five targets in under 20 seconds</h2>
+      <p>Five 3-second holds use 15 seconds. The five moves must spend less than 5 seconds combined on travel, settling and any restarted holds.</p></figcaption>
+    <ol class="request-path" aria-label="Supervised tuning sequence">
+      <li><strong>Measure the complete lap</strong><code>bnp-autotune pattern laps</code>Time from one upward Y command to the next at X = −6. Check the two longest moves and how much the command limiters clip.</li>
+      <li><strong>Review one X gain</strong><code>MainProgram → Parameters and Local Tags</code>For the local approval design, add four REALs: ProposedXKp, XKpMin, XKpMax and XKpMaxChange. Use the existing X_kp as the active gain. Establish the three bounds from local commissioning.</li>
+      <li><strong>Accept and verify</strong><code>Main → Trial_Command → gain approval → PID routines</code>Snapshot and display the proposal, require a fresh local approval in Hand, enforce both bounds and maximum change, consume it once and verify the applied value. Measure again in Auto.</li>
+    </ol>
+  </figure>
   <figure id="pattern-tuning">
     <figcaption><h2>Tune one gain using the existing Auto pattern</h2>
       <p>BNP_AUTOV0.2 already generates this X step. Start here to measure the current tune.</p></figcaption>

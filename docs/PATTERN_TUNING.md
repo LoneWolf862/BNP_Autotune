@@ -13,13 +13,20 @@ $plc = ".\.venv\Scripts\bnp-plc.exe"
 $tune = ".\.venv\Scripts\bnp-autotune.exe"
 $rev = "BNP_AUTOV0.2"  # Enter the actual running revision.
 $base = "data/raw/baseline-" + (Get-Date -Format "yyyyMMdd-HHmmss")
-& $plc --path 192.168.77.1 pattern-record --duration 120 --legs 2 --project-revision $rev --out $base
+& $plc --path 192.168.77.1 pattern-record --duration 120 --command-traces --legs 2 --project-revision $rev --out $base
 & $tune pattern score $base
+& $tune pattern laps $base
 ```
 
 The reference goes from `(6.3, −6)` to `(−6, −6)`. The next move to `(−6, 6.2)` marks the end of this leg. The chart enters its dwell when both error magnitudes are inside the X and Y entry bands of 0.4 and 0.6. Its dwell transition tests `Step_015.T > 3000`. The report subtracts three seconds from the edge-to-edge period to estimate travel and settling, including time lost to failed dwell attempts. The reported interval accounts for polling uncertainty at both edges. It also reports observed negative-direction X overshoot and peak absolute Y error in PLC position units. Studio step timers count elapsed milliseconds. [Rockwell step timer reference](https://www.rockwellautomation.com/en-us/docs/studio-5000-logix-designer/38-02/contents-ditamap/studio-5000-logix-designer/sequential-function-chart-editor/define-the-steps-of-an-sfc-process/connect-steps/step-properties---general.html)
 
 The recorder looks for Auto and both axis enables, SW_6 on, SW_3 through SW_5 off, the stop input clear, constant tuning and no observed output-limit alarms throughout each scored leg. It requests a grouped read every 50 ms and saves actual start/end times. Brief events between polls are outside the PC measurement. Inspect `issues` if the result has no score. A recording started partway through a leg waits for the next full entry. A recording that ends during a leg is flagged. Keep interrupted and non-settling runs with the experiment history. A failed or saturated candidate calls for local recovery and review before further tuning.
+
+### The 20-second goal
+
+`pattern laps` times the repeated SW_6 sequence from one upward Y command at X = −6 to the next identical command. It requires all five targets in order, stable settings, continuous Auto operation and adequate polling coverage. It reports each move including its hold, time above the 15-second total dwell, and limit-alarm sample counts. A measured lap qualifies as under 20 seconds when the upper end of its timing interval is below 20 seconds. A capture that starts while the pattern is already running may need three X moves to bracket two full laps. Use `--legs 3` in that case. If the event is judged from a panel start to the fifth dwell, use those official start and finish events for final acceptance.
+
+`--command-traces` adds the numeric input, output and configured limits of `HLL_01` (X) and `HLL_02` (Y) to the raw CSV. Compare the requested and limited commands during a flagged move to see where and how far the requested command exceeded a limit. An indicated output limit is distinct from a servo fault. Lap timing still describes that run. Gain search retains its separate rule for rejecting a flagged trial. Review those traces and the intended operating envelope locally before establishing the first gain-search baseline.
 
 ## 2. Review one local gain approval
 

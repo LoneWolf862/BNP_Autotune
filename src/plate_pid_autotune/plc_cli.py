@@ -64,6 +64,7 @@ def main(argv=None):
     pattern.add_argument("--duration", type=float, default=90, help="Seconds of observation (default 90)")
     pattern.add_argument("--period", type=float, default=.05, help="PC polling period in seconds (default .05)")
     pattern.add_argument("--legs", type=int, help="Finish early after this many X legs exit to the next Y target")
+    pattern.add_argument("--command-traces", action="store_true", help="Include each axis's requested and limited commands and its high/low settings")
     commands.add_parser("status", help="Read the BNP trial interface state and local arm ID")
     run = commands.add_parser("step", help="Submit one X step to a locally armed PLC")
     run.add_argument("--arm-id", type=int, required=True)
@@ -91,7 +92,7 @@ def main(argv=None):
                 verify_scratch(plc, args.value)
             elif args.command == "pattern-record":
                 count = record_pattern(plc, args.out, args.duration, args.period, args.unit,
-                                       args.project_revision, args.legs)
+                                       args.project_revision, args.legs, args.command_traces)
                 print(f"Saved {count} PC-timed SW_6 pattern observations to {args.out}")
             elif args.command == "record":
                 count = record(plc, args.tags, args.out, args.duration, args.period,

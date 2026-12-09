@@ -16,6 +16,8 @@ Current milestone: commission PC-to-PLC communication, record a baseline X refer
 
 ## Safety and data integrity
 
+- The operator uses powered Hand for supervised panel checks on this ball-and-plate rig, including the first same-gain approval. Use the live Hand permits, staged values and status to cue the local Start press. Selecting Off cancels a staged approval.
+
 - Do not implement unattended live experiments, gain writes, output forcing, bypassed interlocks, or direct servo control without a separately reviewed interface and operator authorization.
 - All candidate gains must be subject to explicit PLC-enforced bounds and a human approval step before testing. A Python safety check is not a substitute for physical/PLC interlocks.
 - Keep raw measurements immutable. Treat examples as synthetic and label them accordingly.

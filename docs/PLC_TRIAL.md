@@ -22,6 +22,8 @@ Choose the same concrete N for all five arrays. Allow two or more baseline sampl
 
 Open **Tasks → MainTask → MainProgram → Main**. This is the ladder main routine of a 1 ms periodic task. The numbers below are from the original export. Studio renumbers subsequent rungs when you insert a rung. The [routine whiteboard](controller/diagram.html#accept-x) shows the FBD arm latch and the Structured Text request receiver in scan order.
 
+Use **Copy full routine** on the [Trial_AcceptX whiteboard](controller/diagram.html#body) for the complete baseline receiver. Its Controller Tags and MainProgram tables document each operand and its owner. Set the measured target limits and timer presets locally. The recorder supplies the current capture ID, committed count, baseline readiness and completion. Local rig logic supplies the permit, stability check, result release and recovery action.
+
 ```text
 0–1  Derive HOA (Auto) and HandSelected from the panel inputs
 2    Pause State_Matchine when HOA is false

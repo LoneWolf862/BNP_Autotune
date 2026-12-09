@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trial_Command · Hand arm wiring</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f4f6f5; color: #162d32; font: 16px/1.45 "Inter", "Segoe UI", sans-serif }
+  main { max-width: 1280px; margin: 5vh auto; padding: 0 clamp(12px, 3vw, 40px) }
+  h1 { font-size: clamp(24px, 4vw, 36px); margin: 0; letter-spacing: -.035em }
+  p { margin: 6px 0 16px }
+  code, .state { font-family: "IBM Plex Mono", Consolas, monospace }
+  figure { margin: 0; border: 1px solid #becbc9; border-radius: 10px; overflow: hidden; background: white }
+  .scroll { overflow-x: auto; background-image: radial-gradient(#dbe1df 1px, transparent 1px); background-size: 16px 16px }
+  svg { display: block; width: 100%; min-width: 880px }
+  svg text { fill: #193237; font: 14px "IBM Plex Mono", Consolas, monospace }
+  .gate rect, .block rect { fill: #f9faf9; stroke: #718784 }
+  .gate text, .axis-label { text-anchor: middle; dominant-baseline: middle }
+  .iref path, .oref path { fill: white; stroke: #849591 }
+  .wire { fill: none; stroke: #8a989a; stroke-width: 2; stroke-linejoin: round }
+  .wire.on { stroke: #234756; stroke-width: 3 }
+  .reset-wire { stroke: #00786a; stroke-width: 3 }
+  .reset-wire.on { stroke: #006051; stroke-width: 4 }
+  svg .reset-label { fill: #00685a; font-weight: 700 }
+  svg .pin { font-size: 11px }
+  figcaption { padding: 10px 16px; border-top: 1px solid #dbe2df; font-size: 14px }
+  .key { display: inline-block; width: 24px; height: 3px; vertical-align: middle; background: #00786a; margin-right: 6px }
+  fieldset { margin: 20px 0 10px; padding: 0; border: 0 }
+  legend { font-weight: 650; margin: 0 0 8px; padding: 0 }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px }
+  label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer }
+  input { width: 17px; height: 17px; accent-color: #00685a }
+  button { padding: 8px 14px; border: 1px solid #21454a; border-radius: 5px; background: #21454a; color: white; font: inherit; cursor: pointer }
+  button[aria-pressed="true"] { background: white; color: #21454a }
+  :focus-visible { outline: 3px solid #247eab; outline-offset: 3px }
+  .state { display: inline-block; font-weight: 700 }
+  .note { color: #4a6062; font-size: 14px }
+</style>
+<main>
+  <h1>Trial_Command · Hand arm wiring</h1>
+  <p>Branch the <strong>lower OR output</strong> to <code>ArmLatch.Reset</code>.</p>
+  <figure>
+    <div class="scroll" tabindex="0" aria-label="Wiring diagram, scroll horizontally on small screens">
+      <svg viewBox="0 0 1170 270" role="img" aria-labelledby="diagram-title diagram-description">
+        <title id="diagram-title">Studio 5000 function block wiring for one local arm</title>
+        <desc id="diagram-description">The lower OR combines TrialArmClear with loss of Hand or either axis enable. Its output feeds both the upper OR and the Reset pin. The upper OR also takes PB_Start and feeds the rising one-shot. Only its one-shot output drives Set.</desc>
+        <g aria-hidden="true">
+          <path class="wire" data-signal="hand" d="M144 49H157V62H175"/>
+          <path class="wire" data-signal="sw1" d="M144 89H175"/>
+          <path class="wire" data-signal="both" d="M239 75H256V87H276"/>
+          <path class="wire" data-signal="sw2" d="M144 135H256V113H276"/>
+          <path class="wire" data-signal="permit" d="M340 100H379"/>
+          <path class="wire" data-signal="inhibit" d="M443 100H458V167H479"/>
+          <path class="wire" data-signal="clear" d="M144 225H454V191H479"/>
+          <path class="wire reset-wire" data-signal="blocked" d="M543 179H911 M580 179V108H638"/>
+          <circle cx="580" cy="179" r="5" fill="#00786a"/>
+          <path class="wire" data-signal="start" d="M593 55H616V84H638"/>
+          <path class="wire" data-signal="edgeIn" d="M702 96H742"/>
+          <path class="wire" data-signal="pulse" d="M858 96H911"/>
+          <path class="wire" data-signal="armed" d="M1017 136H1041"/>
+        </g>
+        <g class="iref">
+          <path d="M16 36H134L144 49L134 62H16Z M16 76H134L144 89L134 102H16Z M16 122H134L144 135L134 148H16Z M16 212H134L144 225L134 238H16Z M479 42H583L593 55L583 68H479Z"/>
+          <text x="24" y="54">HandSelected</text><text x="24" y="94">SW_1 (Y)</text><text x="24" y="140">SW_2 (X)</text>
+          <text x="24" y="230">TrialArmClear</text><text x="489" y="60">PB_Start</text>
+        </g>
+        <g class="gate">
+          <rect x="175" y="49" width="64" height="52" rx="4"/><text x="207" y="75">BAND</text>
+          <rect x="276" y="74" width="64" height="52" rx="4"/><text x="308" y="100">BAND</text>
+          <rect x="379" y="80" width="64" height="40" rx="4"/><text x="411" y="100">BNOT</text>
+          <rect x="479" y="153" width="64" height="52" rx="4"/><text x="511" y="179">BOR</text>
+          <rect x="638" y="70" width="64" height="52" rx="4"/><text x="670" y="96">BOR</text>
+        </g>
+        <text class="reset-label" x="590" y="202">Blocked = <tspan id="blockedBit">0</tspan></text>
+        <g class="block">
+          <rect x="742" y="40" width="116" height="89" rx="4"/>
+          <text x="751" y="60">OSRI</text><text class="pin" x="751" y="77">StartEdge</text>
+          <text class="pin" x="746" y="100">InputBit</text><text class="pin" x="855" y="100" text-anchor="end">OutputBit</text>
+          <rect x="911" y="40" width="106" height="162" rx="4"/>
+          <text x="920" y="60">RESD</text><text class="pin" x="920" y="77">ArmLatch</text>
+          <text x="915" y="101">Set</text><text class="reset-label" x="915" y="184">Reset</text><text x="1012" y="141" text-anchor="end">Out</text>
+        </g>
+        <g class="oref"><path d="M1041 136L1051 122H1156V150H1051Z"/><text x="1053" y="141">TrialArmed</text></g>
+      </svg>
+    </div>
+    <figcaption><span class="key"></span>The green wire is the reset connection. Its junction dot goes on the output of the OR fed by <code>TrialArmClear</code>.</figcaption>
+  </figure>
+  <fieldset><legend>Try the local simulation</legend>
+    <div class="controls">
+      <label><input type="checkbox" id="hand" checked>Hand selected</label>
+      <label><input type="checkbox" id="sw1" checked>SW_1 (Y)</label>
+      <label><input type="checkbox" id="sw2" checked>SW_2 (X)</label>
+      <label><input type="checkbox" id="clear">TrialArmClear</label>
+      <button type="button" id="start" aria-pressed="false">Press PB_Start</button>
+    </div>
+  </fieldset>
+  <p role="status"><span class="state" id="state">TrialArmed = 0</span> · <span id="detail">Ready for a fresh press.</span></p>
+  <p class="note">Click once to press Start and again to release it. Try holding Start while switching Hand off and back on. Release and press again to arm. The one-shot pulse is slowed for visibility.</p>
+</main>
+<script>
+  const element = id => document.getElementById(id);
+  const startButton = element("start");
+  let start = false;
+  let armed = false;
+  let previousInput;
+  let pulseTimer;
+
+  function paintSignal(name, value) {
+    document.querySelectorAll('[data-signal="' + name + '"]').forEach(wire => wire.classList.toggle("on", value));
+  }
+
+  function update() {
+    const hand = element("hand").checked;
+    const sw1 = element("sw1").checked;
+    const sw2 = element("sw2").checked;
+    const clear = element("clear").checked;
+    const both = hand && sw1;
+    const permit = both && sw2;
+    const blocked = !permit || clear;
+    const edgeIn = start || blocked;
+    const pulse = previousInput === false && edgeIn;
+    previousInput = edgeIn;
+    armed = !blocked && (armed || pulse);
+
+    const signals = {hand, sw1, sw2, clear, both, permit, inhibit: !permit, blocked, start, edgeIn, pulse, armed};
+    Object.entries(signals).forEach(([name, value]) => paintSignal(name, value));
+    clearTimeout(pulseTimer);
+    if (pulse) pulseTimer = setTimeout(() => paintSignal("pulse", false), 350);
+    element("blockedBit").textContent = Number(blocked);
+    element("state").textContent = "TrialArmed = " + Number(armed);
+    let detail = "Ready for a fresh press.";
+    if (blocked) detail = "Reset is active.";
+    else if (armed) detail = "One arm is latched.";
+    else if (start) detail = "Release Start, then press again.";
+    element("detail").textContent = detail;
+    startButton.textContent = start ? "Release PB_Start" : "Press PB_Start";
+    startButton.setAttribute("aria-pressed", String(start));
+  }
+  document.querySelectorAll("input").forEach(input => input.addEventListener("change", update));
+  startButton.addEventListener("click", () => {
+    start = !start;
+    update();
+  });
+  update();
+</script>
+</html>

@@ -20,7 +20,7 @@ Choose the same concrete N for all five arrays. Allow two or more baseline sampl
 
 ## Where the changes go in the exported project
 
-Open **Tasks → MainTask → MainProgram → Main**. This is the ladder main routine of a 1 ms periodic task. The following layout shows the existing rung numbers. Studio renumbers subsequent rungs when you insert a rung. The two trial routine names are proposed additions.
+Open **Tasks → MainTask → MainProgram → Main**. This is the ladder main routine of a 1 ms periodic task. The numbers below are from the original export. Studio renumbers subsequent rungs when you insert a rung. The [routine whiteboard](controller/diagram.html#accept-x) shows the FBD arm latch and the Structured Text request receiver in scan order.
 
 ```text
 0–1  Derive HOA (Auto) and HandSelected from the panel inputs
@@ -28,14 +28,15 @@ Open **Tasks → MainTask → MainProgram → Main**. This is the ladder main ro
      Restore saved pattern X once on re-entry to Auto, if a Hand trial took ownership
 3    Execute State_Matchine when HOA is true
 4    JSR State_Matchine
-     JSR Trial_Command        accept/cancel the request and apply the X step
+     JSR Trial_Command        update the local FBD arm latch
+     JSR Trial_AcceptX        consume one matching request, then apply the X step at its edge
 5    JSR Y_PID
 6    JSR X_PID
      JSR Trial_Record         sample both references and positions after both PIDs
 ```
 
 1. **Local arm.** `PB_Start` is a controller alias for `Local:1:I.Pt06.Data` with no references in the exported routines. Confirm its physical function and polarity on the panel with motion inhibited. If suitable, require a release and fresh press in Hand with `SW_2` (X) and `SW_1` (Y) enabled. Holding Start across a mode change must not arm a trial. `PB_Stop` and `E_STOP` both alias `Local:1:I.Pt07.Data`. The operator reports the E-stop also removes servo power. The export shows the PLC input side of that circuit.
-2. **Accept the baseline request.** Call `Trial_Command` every scan so it sees loss of Hand, either axis enable, and stop conditions. Implement the arm ID, permit, bounds, timeout and acknowledgement rules below. Initially accept only `ChangeTuning = 0`. Apply the validated X target to the existing **program-scoped** `X_ref` once at the recorded step edge. The zero gain fields in a baseline request are placeholders. Keep both axes' tuning and `Y_ref` at their existing values.
+2. **Accept the baseline request.** Call `Trial_Command` every scan. Immediately afterward call `Trial_AcceptX` unconditionally so it can read the updated arm and process permit loss and timeouts. This Structured Text routine implements the arm ID, request snapshot, bounds and acknowledgement rules below. Initially accept only `ChangeTuning = 0`. Apply the validated X target to the existing **program-scoped** `X_ref` once at the recorded step edge. The zero gain fields in a baseline request are placeholders. Keep both axes' tuning and `Y_ref` at their existing values.
 3. **Preserve Auto's X target.** Immediately before the first accepted Hand step that takes ownership, save the original `X_ref` in a program-local `SavedPatternX` (REAL) and set `PatternXRestorePending` (BOOL). Preserve that first snapshot through further Hand steps and Off. On return to Auto, restore it once before the existing `SFP(State_Matchine,Execute)` and clear the flag. For example, `Action_009` assigns only `Y_ref`. If Auto resumes there, it relies on the X target from the preceding pattern step. When handing back to an interrupted dwell, require the ball to requalify for the full dwell before advancing.
 4. **Measure the step.** `Trial_Record` uses program-local `X_ref`, `X_pos`, `Y_ref`, and `Y_pos`. Record the actual X reference edge. Report both the time from that edge to entry into the qualifying interval and the time the dwell is confirmed. The pattern's entry tests use `ABS(X_Error) < 0.4` and `ABS(Y_Error) < 0.6`; its dwell transitions use step time greater than 3000 ms. A completed capture can leave the accepted target active in Hand. A finite trial duration bounds acquisition. Local abort and recovery remain available independently of PC communication.
 

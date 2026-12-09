@@ -27,11 +27,157 @@
   .flow li + li::before { content: "→"; color: #60736d }
   .flow code { background: white; border: 1px solid #bccbc4; border-radius: 4px; padding: 3px 8px }
   .flow .focus { background: #e3f1e9; border-color: #6f9988 }
+  .request-path { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; margin: 0; padding: 18px 20px; list-style: none }
+  .request-path li { position: relative; padding: 10px 12px; border: 1px solid #a4b9ae; border-radius: 5px }
+  .request-path li + li::before { content: "→"; position: absolute; left: -21px; top: 40%; color: #497263 }
+  .request-path strong, .request-path code { display: block }
+  .request-path code { color: #00674f; margin: 3px 0 }
+  .outcomes { margin: 0 20px 18px; padding-left: 20px }
+  .outcomes li { margin: 3px 0 }
+  details { padding: 10px 0; border-top: 1px solid #c9d4cc }
+  summary { font-weight: 650; cursor: pointer }
+  details > p, details > ol, details > ul { margin: 10px 0 }
+  pre { overflow-x: auto; background: white; border: 1px solid #c3d1c8; border-radius: 5px; padding: 12px 15px; font: 14px/1.5 "IBM Plex Mono", Consolas, monospace }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; background: white }
+  td, th { text-align: left; padding: 7px 10px; border-bottom: 1px solid #d4ded7; vertical-align: top; overflow-wrap: anywhere }
+  .previous { margin-top: 14px }
+  .previous figure { margin: 12px 0 }
+  @media (max-width: 680px) {
+    .request-path { grid-template-columns: 1fr }
+    .request-path li + li::before { content: "↓"; left: 50%; top: -24px }
+  }
   a { color: #00674f }
   :focus-visible { outline: 3px solid #2779a0; outline-offset: -3px }
 </style>
 <main>
   <h1>PLC routine whiteboard</h1>
+  <figure id="accept-x">
+    <figcaption>
+      <h2><code>Trial_Command</code> · Accept one X target</h2>
+      <p>Keep the FBD arm latch. Under <b>MainProgram</b>, create <code>Trial_AcceptX</code> as <b>Structured Text</b>. In the <code>Main</code> ladder insert an unconditional <code>JSR Trial_AcceptX</code> between <code>JSR Trial_Command</code> and <code>JSR Y_PID</code>.</p>
+    </figcaption>
+    <ol class="request-path" aria-label="Request and acknowledgement sequence">
+      <li><strong>PLC issues one arm ID</strong><code>ArmLatch.Out → TrialArmed</code>A fresh rising edge in Idle opens a timed window. The PLC publishes the new ID in <code>BNP_Status[1]</code></li>
+      <li><strong>PC submits one request</strong><code>BNP_Request</code>Python writes the entire structure once with the same ID, <b>ChangeTuning = 0</b>, and an absolute <b>TargetX</b>.</li>
+      <li><strong>PLC snapshots and compares</strong><code>WorkingRequest.ArmId</code>In Armed, copy the structure with <b>CPS</b>. Compare the copied ID with the active ID, then follow the matching branch below.</li>
+    </ol>
+    <ul class="outcomes">
+      <li><b>Different ID</b> → keep waiting until cancel or timeout. Leave the current reference alone.</li>
+      <li><b>Same ID, invalid request</b> → freeze the echo, consume the arm, publish <b>Aborted</b> with a fault.</li>
+      <li><b>Same ID, valid request</b> → freeze the echo, consume the arm, publish <b>Running</b>. After the baseline samples, apply <code>BNP_Accepted.TargetX → X_ref</code> once.</li>
+    </ul>
+  </figure>
+  <section aria-labelledby="scan">
+    <h2 id="scan"><code>Main</code> · Routine call order</h2>
+    <ol class="flow" aria-label="Routines in scan order">
+      <li><code>State_Matchine</code></li><li><code>Trial_Command</code></li>
+      <li><code class="focus">Trial_AcceptX</code></li><li><code>Y_PID</code></li>
+      <li><code>X_PID</code></li><li><code>Trial_record</code></li>
+    </ol>
+  </section>
+  <details open>
+    <summary>1 · Create the request type and tags</summary>
+    <p>In <b>Data Types → User-Defined</b>, create <code>BNP_STEP_REQUEST</code> with these members in order. The PLC echoes all seven members and the PC compares them with its original request.</p>
+    <pre>ArmId         DINT
+ChangeTuning  DINT
+TargetX       REAL
+Kp            REAL
+Kd            REAL
+PreFilter     REAL
+PostFilter    REAL</pre>
+    <table>
+      <thead><tr><th>Tag</th><th>Type</th><th>Location and purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>BNP_Request</code></td><td>BNP_STEP_REQUEST</td><td>Controller, Read/Write. Single PC writer.</td></tr>
+        <tr><td><code>BNP_Accepted</code></td><td>BNP_STEP_REQUEST</td><td>Controller, Read Only. PLC echo of the matching request.</td></tr>
+        <tr><td><code>BNP_Status</code></td><td>DINT[4]</td><td>Controller, Read Only. Version, arm ID, state, fault code.</td></tr>
+        <tr><td><code>BNP_Count</code>, <code>BNP_Applied</code></td><td>DINT, REAL[8]</td><td>Controller, Read Only. Valid sample count and frozen Kp, Kd, prefilter, postfilter for X then Y. The recorder also owns the time and position arrays in the trial guide.</td></tr>
+        <tr><td><code>WorkingRequest</code>, <code>WorkStatus</code></td><td>BNP_STEP_REQUEST, DINT[4]</td><td>MainProgram local tags for the PLC snapshot and status under construction.</td></tr>
+        <tr><td><code>ArmSequence</code>, <code>ArmWasOn</code></td><td>DINT, BOOL</td><td>MainProgram. Retained last-issued ID and previous scan's arm level.</td></tr>
+        <tr><td><code>RequestOK</code>, <code>StepPending</code></td><td>BOOL</td><td>MainProgram. Validation result and one pending step edge.</td></tr>
+        <tr><td><code>StartX</code>, <code>StartY</code>, <code>XMin</code>, <code>XMax</code>, <code>MaxXStep</code></td><td>REAL</td><td>MainProgram. References at acceptance and locally commissioned position/step limits in touchpad units.</td></tr>
+        <tr><td><code>TrialPermit</code>, <code>StableStart</code>, <code>ArmExpired</code>, <code>BaselineReady</code></td><td>BOOL</td><td>MainProgram. Driven respectively by the rig permissives, stability check, PLC arm timer and current-generation recorder. Reset BaselineReady for each new ID.</td></tr>
+      </tbody>
+    </table>
+    <p>Reuse <code>TrialArmed</code>, <code>TrialArmClear</code>, <code>SavedPatternX</code>, and <code>PatternXRestorePending</code>. Initialise the positive permits and readiness flags to false. Keep the structure members externally accessible through their parent tag.</p>
+  </details>
+  <details>
+    <summary>2 · Open the arm window and publish the ID</summary>
+    <pre aria-label="Signals between the two routines">Trial_Command (FBD)                 Trial_AcceptX (ST)
+ArmLatch.Out ─── TrialArmed ───────► Idle / Armed checks
+lower BOR ◄───── TrialArmClear ───── consume, expire or cancel</pre>
+    <p>Set <code>WorkStatus[0] := 1;</code> for the interface version. State values in <code>WorkStatus[2]</code> are 0 Idle, 1 Armed, 2 Running, 3 Complete and 4 Aborted. Put the fragments in separate branches of <code>CASE WorkStatus[2] OF</code> so exactly one branch executes each scan. Start with the <b>0 (Idle)</b> branch.</p>
+    <pre>IF TrialArmed AND NOT ArmWasOn AND TrialPermit AND StableStart THEN
+    IF (ArmSequence &gt;= 0) AND (ArmSequence &lt; 2147483647) THEN
+        ArmSequence := ArmSequence + 1;
+        WorkStatus[1] := ArmSequence;
+        WorkStatus[2] := 1;
+        WorkStatus[3] := 0;
+        StepPending := 0;
+    END_IF;
+END_IF;</pre>
+    <p>At the end of every scan set <code>ArmWasOn := TrialArmed;</code>. On first scan invalidate any old arm and pending edge, initialise the edge history to the current input, and skip acceptance that scan. Preserve the ID sequence across restarts. On restore or ID exhaustion, clear stale requests and resynchronize locally before issuing another ID. Revoke an arm press made while the rig or baseline is unready so a fresh press can be recognised when readiness returns.</p>
+    <p><code>TrialPermit</code> combines <code>HandSelected</code>, <code>SW_2</code>, <code>SW_1</code>, valid touch, confirmed finite limits, healthy rig and recorder readiness. <code>StableStart</code> means both axes are stable at the starting references. Drive <code>ArmExpired</code> from a PLC timer active in state 1. A cancel, permit loss, or expired window takes priority over checking the PC request and clears the arm.</p>
+    <p>Publish each coherent status with <code>CPS(WorkStatus[0], BNP_Status[0], 4);</code>. A fresh arm looks like <code>[1, id, 1, 0]</code>. Python reads this before sending. Publish the new generation before reusing the previous capture buffer.</p>
+  </details>
+  <details>
+    <summary>3 · Snapshot, validate and consume the matching request</summary>
+    <p>Run this fragment in the <b>Armed</b> branch. <code>TrialPermit</code> must include finite, ordered X limits, a positive maximum step and finite current references. Commission those limits from the usable touchpad travel. The servo output clamps have different units.</p>
+    <pre>IF NOT TrialArmed OR NOT TrialPermit OR ArmExpired THEN
+    TrialArmClear := 1;
+    WorkStatus[2] := 0;
+    WorkStatus[3] := 0;
+ELSE
+    CPS(BNP_Request, WorkingRequest, 1);
+    IF WorkingRequest.ArmId = WorkStatus[1] THEN
+        CPS(WorkingRequest, BNP_Accepted, 1);
+        TrialArmClear := 1;
+        RequestOK := StableStart AND (WorkingRequest.ChangeTuning = 0)
+            AND (WorkingRequest.TargetX &gt;= XMin) AND (WorkingRequest.TargetX &lt;= XMax)
+            AND (X_ref &gt;= XMin) AND (X_ref &lt;= XMax)
+            AND (WorkingRequest.Kp = 0.0) AND (WorkingRequest.Kd = 0.0)
+            AND (WorkingRequest.PreFilter = 0.0) AND (WorkingRequest.PostFilter = 0.0);
+        IF RequestOK THEN
+            RequestOK := (WorkingRequest.TargetX &lt;&gt; X_ref)
+                AND (ABS(WorkingRequest.TargetX - X_ref) &lt;= MaxXStep);
+        END_IF;
+        IF RequestOK THEN
+            StartX := X_ref;
+            StartY := Y_ref;
+            StepPending := 1;
+            WorkStatus[2] := 2;
+            WorkStatus[3] := 0;
+        ELSE
+            StepPending := 0;
+            BNP_Count := 0;
+            WorkStatus[2] := 4;
+            WorkStatus[3] := 1;
+        END_IF;
+    END_IF;
+END_IF;</pre>
+    <p>Here fault <code>1</code> is a proposed application code for a rejected baseline request. Latch the active settings in <code>BNP_Applied</code> before publishing Running. Publish the four status words after the echo and result are ready. The client expects Running or Complete with the identical echo within five seconds of transmission.</p>
+    <p>Feed <code>TrialArmClear</code> back to the lower OR on the arm sheet. Hold it on through Running and the frozen terminal state. On arm-window cancellation hold it until the FBD has sampled it and <code>TrialArmed</code> is low. Return it to zero in Idle when a new local press is allowed. This leaves the one-shot ready for a fresh release and press.</p>
+  </details>
+  <details>
+    <summary>4 · Apply the X step once before the PIDs</summary>
+    <p>In <b>Running</b>, check the physical permit and local run timeout every scan, including after the step. The consumed <code>TrialArmed</code> latch normally reads zero here. On stop, fault or timeout, cancel <code>StepPending</code>, perform local recovery, freeze valid samples and publish Aborted with a nonzero fault as the last operation.</p>
+    <p>While <code>StepPending</code> is true, abort on a change to either starting reference or to the approved limits/settings. Recheck the accepted target against current limits and maximum step. The following block belongs after those checks. <code>BaselineReady</code> comes from <code>Trial_record</code> after at least two fresh, stable pre-step samples for this arm ID.</p>
+    <pre>IF StepPending AND BaselineReady THEN
+    IF NOT PatternXRestorePending THEN
+        SavedPatternX := X_ref;
+        PatternXRestorePending := 1;
+    END_IF;
+    X_ref := BNP_Accepted.TargetX;
+    StepPending := 0;
+END_IF;</pre>
+    <p>Both PIDs run next. <code>Trial_record</code> then samples <code>X_ref</code>, <code>X_pos</code>, <code>Y_ref</code> and <code>Y_pos</code>. On completion freeze the capture before publishing state 3. A held Hand target can continue after recording. Keep the terminal record until local release.</p>
+  </details>
+  <details>
+    <summary>Bench check with motion inhibited</summary>
+    <p>Watch <code>BNP_Status</code>, <code>BNP_Accepted.TargetX</code>, <code>StepPending</code>, <code>X_ref</code> and <code>Y_ref</code>. A stale ID should leave the window armed. A matching out-of-range request should consume it with zero samples and a fault. With a fresh arm, a valid request should echo once, record baseline, then produce one X edge. Leaving the same request in the tag through the next arm must produce zero further edges. Test loss of Hand between acceptance and the edge. Y and all ten tuning values should match their pretrial readings.</p>
+    <p>These are integration fragments. Connect and verify the PLC permit, timers, capture and local recovery before the physical trial. <a href="../PLC_TRIAL.md">Full trial interface</a> · <a href="https://www.rockwellautomation.com/en-us/docs/studio-5000-logix-designer/38-01/contents-ditamap/instruction-set/array-file-misc-instructions/copy-synchronous-copy-file--cps-.html">Rockwell CPS instruction and length units</a></p>
+  </details>
+  <details class="previous"><summary>Previous sheet · Hand arm wiring</summary>
   <figure>
     <figcaption>
       <h2><code>Trial_Command</code> · Arm latch wiring</h2>
@@ -70,16 +216,7 @@
       </svg>
     </div>
   </figure>
-  <section aria-labelledby="scan">
-    <h2 id="scan"><code>Main</code> · Routine call order</h2>
-    <ol class="flow" aria-label="Routines in scan order">
-      <li><code>State_Matchine</code></li>
-      <li><code class="focus">Trial_Command</code></li>
-      <li><code>Y_PID</code></li>
-      <li><code>X_PID</code></li>
-      <li><code>Trial_record</code></li>
-    </ol>
-    <a href="hand-arm.html">Try the arm latch simulation</a>
-  </section>
+  <a href="hand-arm.html">Try the arm latch simulation</a>
+  </details>
 </main>
 </html>

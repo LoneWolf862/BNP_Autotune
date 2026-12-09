@@ -177,10 +177,20 @@ END_IF;</textarea>
       <p><b>Reuse from MainProgram</b> · <code>X_kp</code>, <code>HandSelected</code>, <code>TrialArmed</code> and <code>TrialArmClear</code>. <code>Trial_Command</code> owns <code>TrialArmed</code>. Give this approval routine sole ownership of <code>TrialArmClear</code> for the gain experiment. The separate Hand step receiver below also uses that bit and would need shared arbitration to run alongside it.</p>
       <p><b>Controller Tags</b> · Reuse the existing input aliases <code>PB_Start</code>, <code>E_STOP</code>, <code>SW_1</code> and <code>SW_2</code>. This version needs zero new controller-scoped tags. For Studio-only staging, use External Access <b>None</b> for the nine new tags, or <b>Read Only</b> for values the PC should observe. Configure the existing <code>X_kp</code> as <b>Read Only</b> for external clients after checking its other users. Studio can edit local commissioning values. <a href="https://www.rockwellautomation.com/en-gb/docs/studio-5000-logix-designer/37-00/contents-ditamap/about_external_access.html">Rockwell tag access reference</a></p>
       <h3 id="gain-use">Verify and try one approval</h3>
+      <p><strong>First Hand test with the active X_kp at 0.16.</strong> In <b>MainProgram → Monitor Tags</b>, enter these four values. A Logix REAL near 0.16 changes in steps of about 1.49E−8. The smaller maximum change below admits the existing value only. Establish separate operating bounds before a trial that changes the gain.</p>
+      <table aria-label="Same-value Hand test settings for an active X_kp of 0.16">
+        <thead><tr><th>Tag</th><th>Value for this test</th></tr></thead>
+        <tbody>
+          <tr><td><code>XKpMin</code></td><td>0.15</td></tr>
+          <tr><td><code>XKpMax</code></td><td>0.17</td></tr>
+          <tr><td><code>XKpMaxChange</code></td><td>0.000000001 (1.0E−9)</td></tr>
+          <tr><td><code>ProposedXKp</code></td><td>0.16</td></tr>
+        </tbody>
+      </table>
       <ol>
-        <li>Run <b>Verify Project</b> in Studio. For the first panel test, inhibit servo motion using the lab procedure, retaining panel I/O so you can exercise Hand and Start. Enter commissioned limits that include the actual <code>X_kp</code>.</li>
+        <li>Confirm the running <b>Main</b> calls <code>Trial_ApproveXKp</code> after <code>Trial_Command</code>. For the first panel test, inhibit servo motion using the lab procedure, retaining panel I/O so you can exercise Hand and Start.</li>
         <li>Select Hand, enable both axes, and release <code>PB_Start</code>. For the first handshake, enter the current <code>X_kp</code> as <code>ProposedXKp</code>, then set <code>StageXKp</code> to 1. Wait for <code>XKpStatus = 2</code> and compare <code>XKpAtStage</code> with <code>StagedXKp</code>.</li>
-        <li>Press and release the physical Start button once. Expect <code>XKpStatus = 3</code> and read back <code>X_kp</code>. With motion still inhibited, check a distinct, locally approved in-range value for actual transfer. Check that an excessive increment is rejected, editing the staged proposal cancels it, and a held Start cannot approve another change. Re-establish and verify the intended baseline before operating the plate.</li>
+        <li>Press and release the physical Start button once. Expect <code>XKpStatus = 3</code>, <code>XKpDelta = 0</code> and <code>X_kp = 0.16</code>. To check rejection under the same limits, enter <code>ProposedXKp = 0.161</code> and stage again with Start released. Expect <code>XKpStatus = −2</code> before pressing Start and an active gain of 0.16. Return <code>ProposedXKp</code> to 0.16 afterward.</li>
       </ol>
       <p><strong>Monitor XKpStatus</strong> · <b>0</b> idle · <b>1</b> clearing the old arm / checking proposal · <b>2</b> ready for a new press · <b>3</b> applied · <b>−1</b> permit or button sequence invalid · <b>−2</b> limits or increment invalid · <b>−3</b> proposal or active gain differs from the snapshot. A rejection consumes the stage request. Leaving Hand cancels a pending proposal.</p>
     </div>

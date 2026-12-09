@@ -55,9 +55,57 @@
   }
   a { color: #00674f }
   :focus-visible { outline: 3px solid #2779a0; outline-offset: -3px }
+  .main-edit-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr); align-items: start }
+  .main-ladder { padding: 14px 16px 16px; font: 15px/1.25 Consolas, monospace }
+  .main-rung { display: grid; grid-template-columns: 36px minmax(0,1fr) }
+  .rung-number { align-self: center; padding-right: 9px; text-align: right; color: #53635e }
+  .rung-wire { display: flex; align-items: center; height: 55px; border-inline: 3px solid #536a60 }
+  .rung-wire::before, .rung-wire::after { content: ""; border-top: 2px solid #6d7c74 }
+  .rung-wire::before { flex: 1 }
+  .rung-wire::after { width: 14px }
+  .jsr-box { width: 166px; box-sizing: border-box; background: #fff; border: 1px solid #84928c }
+  .jsr-box b, .jsr-box span { display: block; padding: 1px 8px }
+  .jsr-box b { background: #e9eeeb; border-bottom: 1px solid #cbd3ce; font-size: 12px }
+  .new-call { background: #e2f2e9 }
+  .new-call .rung-number, .new-call .jsr-box { font-weight: 700; color: #135338 }
+  .new-call .jsr-box { border: 2px solid #216044 }
+  .new-call .jsr-box b { background: #d4eadd }
+  .edit-steps { padding: 19px 22px 16px; border-left: 1px solid #d9e2dc }
+  .edit-steps h3 { margin: 0 0 8px; font-size: 17px }
+  .edit-steps ol { margin: 0; padding-left: 22px }
+  .edit-steps li + li, .edit-steps p { margin-top: 10px }
+  @media (max-width: 760px) {
+    .main-edit-layout { grid-template-columns: 1fr }
+    .edit-steps { border-left: 0; border-top: 1px solid #d9e2dc }
+  }
 </style>
 <main>
   <h1>PLC routine whiteboard</h1>
+  <figure id="main-gain-rung" aria-labelledby="main-gain-title">
+    <figcaption>
+      <h2 id="main-gain-title">Main ladder · Insert one rung after <code>Trial_Command</code></h2>
+      <p>Open <strong>Tasks → MainTask → MainProgram → Main</strong>. In V0.2, rung 7 calls <code>Trial_Command</code> and rung 8 calls <code>Y_PID</code>. Insert the new call between them.</p>
+    </figcaption>
+    <div class="main-edit-layout">
+      <div class="main-ladder" role="group" aria-label="Main rungs 6 through 11 after insertion">
+        <div class="main-rung"><span class="rung-number">6</span><div class="rung-wire"><div class="jsr-box"><b>JSR</b><span>State_Matchine</span></div></div></div>
+        <div class="main-rung"><span class="rung-number">7</span><div class="rung-wire"><div class="jsr-box"><b>JSR</b><span>Trial_Command</span></div></div></div>
+        <div class="main-rung new-call"><span class="rung-number">8</span><div class="rung-wire"><div class="jsr-box"><b>JSR · NEW RUNG</b><span>Trial_ApproveXKp</span></div></div></div>
+        <div class="main-rung"><span class="rung-number">9</span><div class="rung-wire"><div class="jsr-box"><b>JSR</b><span>Y_PID</span></div></div></div>
+        <div class="main-rung"><span class="rung-number">10</span><div class="rung-wire"><div class="jsr-box"><b>JSR</b><span>X_PID</span></div></div></div>
+        <div class="main-rung"><span class="rung-number">11</span><div class="rung-wire"><div class="jsr-box"><b>JSR</b><span>Trial_record</span></div></div></div>
+      </div>
+      <div class="edit-steps">
+        <h3>Enter the new rung in Studio 5000</h3>
+        <ol>
+          <li>Right-click <strong>MainProgram</strong>, choose <strong>New Routine</strong>, name it <code>Trial_ApproveXKp</code>, and select <strong>Structured Text</strong>.</li>
+          <li>Open the <strong>Main</strong> ladder. Insert a blank rung immediately above the existing <code>JSR Y_PID</code>.</li>
+          <li>Place a <strong>JSR</strong> on the new rung. Set <strong>Routine Name</strong> to <code>Trial_ApproveXKp</code>. Leave the input and return parameter lists empty. Connect the JSR straight to the rail so it runs every scan.</li>
+        </ol>
+        <p><strong>What the rung does.</strong> It calls the new routine after the arm latch updates and before either PID runs. The fresh Hand approval, gain limits and one-time update of <code>X_kp</code> belong inside <code>Trial_ApproveXKp</code>. An empty routine only returns to <code>Main</code>.</p>
+      </div>
+    </div>
+  </figure>
   <figure id="under-20">
     <figcaption><h2>Five targets in under 20 seconds</h2>
       <p>Five 3-second holds use 15 seconds. The five moves must spend less than 5 seconds combined on travel, settling and any restarted holds.</p></figcaption>
@@ -84,6 +132,7 @@
     </ol>
     <p class="outcomes"><a href="../PATTERN_TUNING.md">Recording commands, gain approval design and commissioning checks</a></p>
   </figure>
+  <details id="hand-step-reference" class="previous"><summary>Separate Hand X-reference experiment · Trial_AcceptX</summary>
   <nav class="jump" aria-label="Receiver setup"><a href="#body">Full ST body</a> · <a href="#controller">Controller Tags</a> · <a href="#local">MainProgram tags</a> · <a href="#commission">Connections &amp; faults</a></nav>
   <details class="previous"><summary>Diagram · How the PLC accepts one X target</summary>
   <figure id="accept-x">
@@ -352,6 +401,7 @@ PostFilter    REAL</pre>
     <p><b>State</b> 0 Idle · 1 Armed · 2 Running (includes baseline) · 3 Complete · 4 Aborted. <b>Fault</b> 0 clear · 1 rejected request · 2 permit or arm lost / start unready · 3 arm window expired · 4 run timeout · 5 reference, bounds or tuning changed · 6 restart during trial · 7 ID collision or exhaustion · 8 invalid recorder completion · 9 unexpected receiver state. Fault numbers are local to this implementation.</p>
     <p>After a project restore, quiesce the client, clear stale pending requests and locally resynchronize the retained ID sequence before enabling the rig. The receiver also skips a new arm whose proposed ID is already present in the mailbox. Verify the FBD reset branch and the Main ladder's pattern restore before applying motion.</p>
     <p>With motion inhibited, exercise a stale ID, a matching invalid target, a valid step, a duplicate, and permit loss between acceptance and the edge. Confirm a frozen echo and exactly one X edge for the valid request. <a href="https://www.rockwellautomation.com/en-us/docs/studio-5000-logix-designer/38-01/contents-ditamap/instruction-set/array-file-misc-instructions/copy-synchronous-copy-file--cps-.html">Rockwell CPS reference</a> · <a href="https://www.rockwellautomation.com/en-gb/docs/studio-5000-logix-designer/38-03/contents-ditamap/instruction-set/timer-and-counter-instructions/timer-on-delay-with-reset--tonr-.html">Rockwell TONR reference</a></p>
+  </details>
   </details>
   <details class="previous"><summary>Previous sheet · Hand arm wiring</summary>
   <figure>

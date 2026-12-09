@@ -46,9 +46,13 @@
   #body, #controller, #local { margin: 20px 0; scroll-margin: 12px }
   #body p, #controller p, #local p { margin: 7px 0 }
   .copybar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0 6px }
-  #copy-st { background: #155747; border: 1px solid #155747; color: white; padding: 7px 14px; border-radius: 5px; font: inherit; cursor: pointer }
-  #st-body { width: 100%; height: 22rem; box-sizing: border-box; background: #fff; color: #163830; border: 1px solid #91aaa0; border-radius: 5px; padding: 12px; font: 14px/1.5 "IBM Plex Mono", Consolas, monospace; resize: vertical }
-  #copy-result { color: #155747 }
+  .copybar button { background: #155747; border: 1px solid #155747; color: white; padding: 7px 14px; border-radius: 5px; font: inherit; cursor: pointer }
+  #st-body, #gain-st { width: 100%; height: 22rem; box-sizing: border-box; background: #fff; color: #163830; border: 1px solid #91aaa0; border-radius: 5px; padding: 12px; font: 14px/1.5 "IBM Plex Mono", Consolas, monospace; resize: vertical }
+  .copybar [role=status] { color: #155747 }
+  .gain-section { padding: 0 20px 18px }
+  .gain-section h3 { margin: 18px 0 4px }
+  .gain-section .jump { margin: 6px 0 }
+  .gain-section ol { padding-left: 24px }
   @media (max-width: 680px) {
     .request-path { grid-template-columns: 1fr }
     .request-path li + li::before { content: "↓"; left: 50%; top: -24px }
@@ -81,6 +85,105 @@
 </style>
 <main>
   <h1>PLC routine whiteboard</h1>
+  <figure id="approve-xkp" aria-labelledby="approve-title">
+    <figcaption>
+      <h2 id="approve-title"><code>Trial_ApproveXKp</code> · Approve one proposed X gain in Hand</h2>
+      <p>In <strong>MainProgram → Parameters and Local Tags</strong>, create the local tags below. In <strong>MainProgram → Trial_ApproveXKp</strong>, paste the Structured Text body. Main calls this routine every scan immediately after <code>Trial_Command</code>.</p>
+    </figcaption>
+    <div class="gain-section">
+      <nav class="jump" aria-label="Gain routine setup"><a href="#gain-code">Copy the routine</a> · <a href="#gain-tags">MainProgram tags</a> · <a href="#gain-use">How to test it</a> · <a href="#main-gain-rung">Main rung 8</a></nav>
+      <ol class="flow" aria-label="Gain approval sequence">
+        <li><code>StageXKp = 1</code></li><li><code>Review StagedXKp</code></li><li><code class="focus">Status 2 · press PB_Start</code></li><li><code>Status 3 · read X_kp</code></li>
+      </ol>
+      <h3 id="gain-code">Routine body for Studio 5000</h3>
+      <div class="copybar"><button id="copy-gain" type="button" data-copy-target="gain-st" data-copy-result="gain-copy-result">Copy Trial_ApproveXKp</button><span id="gain-copy-result" role="status"></span></div>
+      <textarea id="gain-st" readonly wrap="off" spellcheck="false" aria-label="Full Trial_ApproveXKp Structured Text">(* MainProgram / Trial_ApproveXKp. Trial_Command runs immediately before this routine. *)
+IF S:FS THEN
+    StageXKp := 0;
+    XKpStatus := 0;
+    TrialArmClear := 1;
+
+ELSIF NOT (HandSelected AND NOT E_STOP AND SW_1 AND SW_2) THEN
+    IF StageXKp OR (XKpStatus = 1) OR (XKpStatus = 2) THEN
+        XKpStatus := -1;
+    END_IF;
+    StageXKp := 0;
+    TrialArmClear := 1;
+
+ELSIF StageXKp THEN
+    (* Consume the local stage request and flush any earlier arm. *)
+    StageXKp := 0;
+    TrialArmClear := 1;
+    IF PB_Start THEN
+        XKpStatus := -1;
+    ELSE
+        StagedXKp := ProposedXKp;
+        XKpAtStage := X_kp;
+        XKpStatus := 1;
+    END_IF;
+
+ELSIF (XKpStatus = 1) OR (XKpStatus = 2) THEN
+    IF NOT ((ProposedXKp = StagedXKp) AND (X_kp = XKpAtStage)) THEN
+        XKpStatus := -3;
+    (* Numeric guards exclude non-finite REALs. The three local limits set the operating envelope. *)
+    ELSIF NOT ((XKpMin &gt;= -3.4028234E+38) AND (XKpMax &lt;= 3.4028234E+38)
+           AND (XKpMin &lt; XKpMax)
+           AND (XKpMaxChange &gt; 0.0) AND (XKpMaxChange &lt;= 3.4028234E+38)
+           AND (XKpAtStage &gt;= XKpMin) AND (XKpAtStage &lt;= XKpMax)
+           AND (StagedXKp &gt;= XKpMin) AND (StagedXKp &lt;= XKpMax)) THEN
+        XKpStatus := -2;
+    ELSE
+        (* Widen before subtracting two REALs, then compare the magnitude. *)
+        XKpDelta := StagedXKp;
+        XKpDelta := ABS(XKpDelta - XKpAtStage);
+        IF NOT (XKpDelta &lt;= XKpMaxChange) THEN
+            XKpStatus := -2;
+        ELSIF XKpStatus = 1 THEN
+            IF PB_Start OR TrialArmed THEN
+                XKpStatus := -1;
+            ELSIF NOT TrialArmClear THEN
+                (* The preceding FBD scanned with clear off and Start released. *)
+                XKpStatus := 2;
+            END_IF;
+        ELSIF TrialArmed AND PB_Start THEN
+            X_kp := StagedXKp;
+            XKpStatus := 3;
+        ELSIF TrialArmed OR PB_Start THEN
+            XKpStatus := -1;
+        END_IF;
+    END_IF;
+    (* Clear the FBD latch on the next scan for either acceptance or rejection. *)
+    TrialArmClear := (XKpStatus = 3) OR (XKpStatus &lt; 0);
+ELSE
+    TrialArmClear := 0;
+END_IF;</textarea>
+      <h3 id="gain-tags">Tags to add in MainProgram</h3>
+      <p>Set <strong>Usage</strong> to <strong>Local Tag</strong>. All nine can start at zero. Reuse the first four if you already created them. The zero limits disable acceptance until you enter the rig-approved values.</p>
+      <table aria-label="New MainProgram local tags for Trial_ApproveXKp">
+        <thead><tr><th>Tag</th><th>Type</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>ProposedXKp</code></td><td>REAL</td><td>Enter the candidate here in Studio.</td></tr>
+          <tr><td><code>XKpMin</code></td><td>REAL</td><td>Local lower bound for the current and proposed gain.</td></tr>
+          <tr><td><code>XKpMax</code></td><td>REAL</td><td>Local upper bound, strictly greater than the lower bound.</td></tr>
+          <tr><td><code>XKpMaxChange</code></td><td>REAL</td><td>Largest allowed absolute change for one approval. Enter a positive value.</td></tr>
+          <tr><td><code>StageXKp</code></td><td>BOOL</td><td>Set to 1 once after entering a proposal. The routine consumes this request.</td></tr>
+          <tr><td><code>StagedXKp</code></td><td>REAL</td><td>Frozen candidate. Review this value before pressing Start.</td></tr>
+          <tr><td><code>XKpAtStage</code></td><td>REAL</td><td>Frozen starting gain. Read beside the candidate.</td></tr>
+          <tr><td><code>XKpDelta</code></td><td>LREAL</td><td>Routine-owned, double-precision calculation of the change magnitude.</td></tr>
+          <tr><td><code>XKpStatus</code></td><td>DINT</td><td>Routine-owned state and last result. Monitor in decimal.</td></tr>
+        </tbody>
+      </table>
+      <p><b>Reuse from MainProgram</b> · <code>X_kp</code>, <code>HandSelected</code>, <code>TrialArmed</code> and <code>TrialArmClear</code>. <code>Trial_Command</code> owns <code>TrialArmed</code>. Give this approval routine sole ownership of <code>TrialArmClear</code> for the gain experiment. The separate Hand step receiver below also uses that bit and would need shared arbitration to run alongside it.</p>
+      <p><b>Controller Tags</b> · Reuse the existing input aliases <code>PB_Start</code>, <code>E_STOP</code>, <code>SW_1</code> and <code>SW_2</code>. This version needs zero new controller-scoped tags. For Studio-only staging, use External Access <b>None</b> for the nine new tags, or <b>Read Only</b> for values the PC should observe. Configure the existing <code>X_kp</code> as <b>Read Only</b> for external clients after checking its other users. Studio can edit local commissioning values. <a href="https://www.rockwellautomation.com/en-gb/docs/studio-5000-logix-designer/37-00/contents-ditamap/about_external_access.html">Rockwell tag access reference</a></p>
+      <h3 id="gain-use">Verify and try one approval</h3>
+      <ol>
+        <li>Run <b>Verify Project</b> in Studio. For the first panel test, inhibit servo motion using the lab procedure, retaining panel I/O so you can exercise Hand and Start. Enter commissioned limits that include the actual <code>X_kp</code>.</li>
+        <li>Select Hand, enable both axes, and release <code>PB_Start</code>. For the first handshake, enter the current <code>X_kp</code> as <code>ProposedXKp</code>, then set <code>StageXKp</code> to 1. Wait for <code>XKpStatus = 2</code> and compare <code>XKpAtStage</code> with <code>StagedXKp</code>.</li>
+        <li>Press and release the physical Start button once. Expect <code>XKpStatus = 3</code> and read back <code>X_kp</code>. With motion still inhibited, check a distinct, locally approved in-range value for actual transfer. Check that an excessive increment is rejected, editing the staged proposal cancels it, and a held Start cannot approve another change. Re-establish and verify the intended baseline before operating the plate.</li>
+      </ol>
+      <p><strong>Monitor XKpStatus</strong> · <b>0</b> idle · <b>1</b> clearing the old arm / checking proposal · <b>2</b> ready for a new press · <b>3</b> applied · <b>−1</b> permit or button sequence invalid · <b>−2</b> limits or increment invalid · <b>−3</b> proposal or active gain differs from the snapshot. A rejection consumes the stage request. Leaving Hand cancels a pending proposal.</p>
+    </div>
+  </figure>
   <figure id="main-gain-rung" aria-labelledby="main-gain-title">
     <figcaption>
       <h2 id="main-gain-title">Main ladder · Insert one rung after <code>Trial_Command</code></h2>
@@ -163,7 +266,7 @@
   <section id="body" aria-labelledby="body-title">
     <h2 id="body-title">Full Structured Text · <code>Trial_AcceptX</code></h2>
     <p>Create the tags listed below first. Paste this entire body into <b>MainProgram → Trial_AcceptX</b>, then run <b>Verify Project</b> on the Studio 5000 workstation. The code uses the existing arm latch and the local permit and recorder signals described below.</p>
-    <div class="copybar"><button id="copy-st" type="button">Copy full routine</button><span id="copy-result" role="status"></span></div>
+    <div class="copybar"><button id="copy-st" type="button" data-copy-target="st-body" data-copy-result="copy-result">Copy full routine</button><span id="copy-result" role="status"></span></div>
     <textarea id="st-body" readonly wrap="off" spellcheck="false" aria-label="Complete Trial_AcceptX routine body">(* Trial_AcceptX - MainProgram, baseline X step, interface version 1.
    Call every scan after Trial_Command and before Y_PID. *)
 WorkStatus[0] := 1;
@@ -446,17 +549,19 @@ PostFilter    REAL</pre>
   </details>
 </main>
 <script>
-  const routineBody = document.getElementById("st-body");
-  const copyResult = document.getElementById("copy-result");
-  document.getElementById("copy-st").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(routineBody.value);
-      copyResult.textContent = "Full routine copied.";
-    } catch {
-      routineBody.focus();
-      routineBody.select();
-      copyResult.textContent = "Full routine selected. Press Ctrl+C to copy.";
-    }
+  document.querySelectorAll("button[data-copy-target]").forEach(button => {
+    button.addEventListener("click", async () => {
+      const body = document.getElementById(button.dataset.copyTarget);
+      const result = document.getElementById(button.dataset.copyResult);
+      try {
+        await navigator.clipboard.writeText(body.value);
+        result.textContent = "Full routine copied.";
+      } catch {
+        body.focus();
+        body.select();
+        result.textContent = "Full routine selected. Press Ctrl+C to copy.";
+      }
+    });
   });
 </script>
 </html>

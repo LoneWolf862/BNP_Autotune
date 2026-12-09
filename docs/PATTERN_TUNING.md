@@ -30,6 +30,8 @@ The recorder looks for Auto and both axis enables, SW_6 on, SW_3 through SW_5 of
 
 ## 2. Review one local gain approval
 
+The [Trial_ApproveXKp whiteboard](controller/diagram.html#approve-xkp) has the complete Studio routine, its nine MainProgram tags, status codes and first panel test. In this implementation the operator pulses `StageXKp`, reviews `StagedXKp` and `XKpAtStage` when `XKpStatus = 2`, then approves with the physical Start button. Status 3 records acceptance. Read the active `X_kp` for the result. The interface still needs verification in Studio and commissioning with servo motion inhibited.
+
 The existing `Trial_Command` FBD handles the arm button. `Trial_record` is empty in V0.2. The PC recorder covers acquisition for this experiment. The pattern owns the references and the existing FBD operands remain the applied gains. Only the candidate, its local approval and its limits need a new path.
 
 For a first supervised implementation, stage one `ProposedXKp` REAL from the school workstation. Put the proposed value, the reviewed snapshot and the three limits under **MainProgram**. Keep one active gain, `X_kp`. Enter a minimum, maximum and maximum increment established for this rig by the operator. Start with candidate acceptance disabled until those settings are configured and reviewed. Keep the limits under local ownership.

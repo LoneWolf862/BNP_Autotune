@@ -1,6 +1,6 @@
 # One supervised X step on the CompactLogix 5380
 
-The Python client implements the following version 1 interface. These are proposed new controller tags. The running Studio project and its port configuration have yet to be inspected. The read-only `probe` command works with existing accessible tags independently of this interface. Implement and check the trial logic on the school workstation before using `step`.
+The Python client implements the following version 1 interface. The December 8, 2026 controller export for `test` (5069-L306ERM, firmware 38.011) contains the Hand and Auto logic and both PID routines. The trial tags below are additions. Implement and check the trial logic in Studio 5000 on the school workstation before using `step`. The read-only `probe` and `record` commands already work with the existing program tags.
 
 ## Tags to create in Studio 5000
 
@@ -17,6 +17,29 @@ All names below are controller scoped. Give Python Read/Write access only to `BN
 | `BNP_XRef`, `BNP_XPos`, `BNP_YRef`, `BNP_YPos` | `REAL[N]` each | Reference used in that execution and corresponding feedback, in the same coordinate system on each axis. |
 
 Choose the same concrete N for all five arrays. Allow two or more baseline samples and enough post-step time to observe settling and the desired hold. Arrays use 20 bytes per row in total. Check the controller's available memory. The client's transfer ceiling is 65,536 samples per trial.
+
+## Where the changes go in the exported project
+
+Open **Tasks → MainTask → MainProgram → Main**. This is the ladder main routine of a 1 ms periodic task. The following layout shows the existing rung numbers. Studio renumbers subsequent rungs when you insert a rung. The two trial routine names are proposed additions.
+
+```text
+0–1  Derive HOA (Auto) and HandSelected from the panel inputs
+2    Pause State_Matchine when HOA is false
+     Restore saved pattern X once on re-entry to Auto, if a Hand trial took ownership
+3    Execute State_Matchine when HOA is true
+4    JSR State_Matchine
+     JSR Trial_Command        accept/cancel the request and apply the X step
+5    JSR Y_PID
+6    JSR X_PID
+     JSR Trial_Record         sample both references and positions after both PIDs
+```
+
+1. **Local arm.** `PB_Start` is a controller alias for `Local:1:I.Pt06.Data` with no references in the exported routines. Confirm its physical function and polarity on the panel with motion inhibited. If suitable, require a release and fresh press in Hand with `SW_2` (X) and `SW_1` (Y) enabled. Holding Start across a mode change must not arm a trial. `PB_Stop` and `E_STOP` both alias `Local:1:I.Pt07.Data`. The operator reports the E-stop also removes servo power. The export shows the PLC input side of that circuit.
+2. **Accept the baseline request.** Call `Trial_Command` every scan so it sees loss of Hand, either axis enable, and stop conditions. Implement the arm ID, permit, bounds, timeout and acknowledgement rules below. Initially accept only `ChangeTuning = 0`. Apply the validated X target to the existing **program-scoped** `X_ref` once at the recorded step edge. The zero gain fields in a baseline request are placeholders. Keep both axes' tuning and `Y_ref` at their existing values.
+3. **Preserve Auto's X target.** Immediately before the first accepted Hand step that takes ownership, save the original `X_ref` in a program-local `SavedPatternX` (REAL) and set `PatternXRestorePending` (BOOL). Preserve that first snapshot through further Hand steps and Off. On return to Auto, restore it once before the existing `SFP(State_Matchine,Execute)` and clear the flag. For example, `Action_009` assigns only `Y_ref`. If Auto resumes there, it relies on the X target from the preceding pattern step. When handing back to an interrupted dwell, require the ball to requalify for the full dwell before advancing.
+4. **Measure the step.** `Trial_Record` uses program-local `X_ref`, `X_pos`, `Y_ref`, and `Y_pos`. Record the actual X reference edge. Report both the time from that edge to entry into the qualifying interval and the time the dwell is confirmed. The pattern's entry tests use `ABS(X_Error) < 0.4` and `ABS(Y_Error) < 0.6`; its dwell transitions use step time greater than 3000 ms. A completed capture can leave the accepted target active in Hand. A finite trial duration bounds acquisition. Local abort and recovery remain available independently of PC communication.
+
+The summer outputs feed `HLL_01` and `HLL_02`, then `X_out` and `Y_out` on `Local:4:O.Ch00.Data` and `Local:4:O.Ch01.Data`. The operator reports that Off holds the last summer outputs. The integrators (`INTG_03`, `INTG_04`) are upstream of those enables. Check Off-to-Hand behavior with motion inhibited before the first trial. The HLL limits apply to servo commands. Use independently confirmed touchpad bounds and a maximum X step to validate `TargetX`.
 
 ## Periodic task and ownership
 

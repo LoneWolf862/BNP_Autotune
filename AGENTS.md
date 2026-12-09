@@ -25,6 +25,7 @@ Current milestone: commission PC-to-PLC communication, record a baseline X refer
 
 ## Engineering workflow
 
+- Use [the routine whiteboard](docs/controller/diagram.html) as the visual aid for Studio 5000 routine walkthroughs. Update the same page for the routine under discussion and link it in the reply. Default to a static diagram with the project's tag and pin names, visible branch points, and scan order when it matters. Add interaction only when it helps explain behavior.
 - Prefer a small change with tests and documentation over broad rewrites.
 - Separate parsing/validation, metric computation, plotting, trial scoring, optimizer, and PLC adapter.
 - Handle irregular timestamps, missing samples, saturated outputs, non-settling trials, and deviations in Y explicitly.

@@ -59,6 +59,7 @@ These are analytic illustrative curves, not a calibrated model of the plate or a
 
 ## Documentation
 
+- [Studio 5000 routine whiteboard](docs/controller/diagram.html)
 - [Controller evidence and open hardware questions](docs/PLC_INTEGRATION.md).
 - [Architecture and source-file responsibilities](docs/ARCHITECTURE.md).
 - [CSV, metadata, metric definitions, export contract](docs/DATA_FORMAT.md).

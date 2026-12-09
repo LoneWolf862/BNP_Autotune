@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLC routine whiteboard</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #f6f7f4; color: #203633; font: 16px/1.5 "Inter", "Segoe UI", sans-serif }
+  main { max-width: 1200px; margin: 36px auto; padding: 0 clamp(14px,3vw,36px) }
+  h1, h2, p { margin: 0 }
+  h1 { margin-bottom: 20px; font-size: clamp(26px,4vw,38px); letter-spacing: -.035em }
+  h2 { font-size: 20px }
+  code, .flow { font-family: "IBM Plex Mono", Consolas, monospace }
+  figure { margin: 0 0 24px; border: 1px solid #bacbc4; border-radius: 10px; background: white; overflow: hidden }
+  figcaption { padding: 16px 20px; border-bottom: 1px solid #d9e2dc }
+  figcaption p { margin-top: 3px }
+  .paper { overflow-x: auto; background-image: radial-gradient(#dce2db 1px, transparent 1px); background-size: 15px 15px }
+  svg { display: block; width: 100%; min-width: 850px; height: auto }
+  svg text { font: 16px "IBM Plex Mono", Consolas, monospace; fill: #203633 }
+  svg .small { font-size: 13px }
+  svg .gate { fill: #fbfcfa; stroke: #708a80; stroke-width: 1.5 }
+  svg .wire { fill: none; stroke: #60736d; stroke-width: 2 }
+  svg .branch { fill: none; stroke: #00745b; stroke-width: 4; stroke-linejoin: round }
+  svg .pin { fill: #00674f; font-weight: 700 }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0; margin: 9px 0 14px; list-style: none }
+  .flow li { display: flex; align-items: center; gap: 6px }
+  .flow li + li::before { content: "→"; color: #60736d }
+  .flow code { background: white; border: 1px solid #bccbc4; border-radius: 4px; padding: 3px 8px }
+  .flow .focus { background: #e3f1e9; border-color: #6f9988 }
+  a { color: #00674f }
+  :focus-visible { outline: 3px solid #2779a0; outline-offset: -3px }
+</style>
+<main>
+  <h1>PLC routine whiteboard</h1>
+  <figure>
+    <figcaption>
+      <h2><code>Trial_Command</code> · Arm latch wiring</h2>
+      <p>Branch the lower <code>BOR.Out</code> to both the upper <code>BOR</code> and <code>ArmLatch.Reset</code>. The dot marks the junction.</p>
+    </figcaption>
+    <div class="paper" tabindex="0" aria-label="Arm latch diagram. Scroll horizontally on a narrow screen.">
+      <svg viewBox="0 0 1080 276" role="img" aria-labelledby="fbd-title fbd-desc">
+        <title id="fbd-title">Trial_Command set and reset connections</title>
+        <desc id="fbd-desc">The lower OR combines TrialArmClear with loss of Hand or either axis switch. Its output branches to the upper OR and directly to ArmLatch.Reset. The upper OR also takes PB_Start and drives StartEdge.InputBit. StartEdge.OutputBit drives ArmLatch.Set. ArmLatch.Out drives TrialArmed.</desc>
+        <g class="wire">
+          <path d="M202 71H455 M202 173H240 M202 207H240"/>
+          <path d="M532 88H571 M758 88H803 M936 138H963"/>
+        </g>
+        <path class="branch" d="M322 190H803 M378 190V105H455"/>
+        <circle cx="378" cy="190" r="6" fill="#00745b"/>
+        <g class="gate">
+          <rect x="240" y="151" width="82" height="76" rx="4"/>
+          <rect x="455" y="50" width="77" height="76" rx="4"/>
+          <rect x="571" y="43" width="187" height="80" rx="4"/>
+          <rect x="803" y="43" width="133" height="180" rx="4"/>
+        </g>
+        <g text-anchor="end">
+          <text x="194" y="76">PB_Start</text>
+          <text x="194" y="178">BNOT.Out</text>
+          <text x="194" y="212">TrialArmClear</text>
+        </g>
+        <g text-anchor="middle">
+          <text x="281" y="195">BOR</text><text x="493" y="93">BOR</text>
+          <text x="665" y="67">OSRI · StartEdge</text><text x="869" y="67">RESD · ArmLatch</text>
+        </g>
+        <text class="small" x="578" y="93">InputBit</text><text class="small" x="751" y="93" text-anchor="end">OutputBit</text>
+        <text x="809" y="93">Set</text><text class="pin" x="809" y="195">Reset</text>
+        <text x="929" y="143" text-anchor="end">Out</text><text x="968" y="143">TrialArmed</text>
+        <text class="pin" x="390" y="215">Blocked</text>
+        <text class="small" x="23" y="258">BNOT.Out = NOT (HandSelected AND SW_1 AND SW_2)</text>
+      </svg>
+    </div>
+  </figure>
+  <section aria-labelledby="scan">
+    <h2 id="scan"><code>Main</code> · Routine call order</h2>
+    <ol class="flow" aria-label="Routines in scan order">
+      <li><code>State_Matchine</code></li>
+      <li><code class="focus">Trial_Command</code></li>
+      <li><code>Y_PID</code></li>
+      <li><code>X_PID</code></li>
+      <li><code>Trial_record</code></li>
+    </ol>
+    <a href="hand-arm.html">Try the arm latch simulation</a>
+  </section>
+</main>
+</html>

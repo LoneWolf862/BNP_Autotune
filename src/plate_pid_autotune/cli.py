@@ -13,7 +13,12 @@ from .models import AnalysisConfig
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["pattern"]:
+        from .pattern_tune import main as pattern_main
+        return pattern_main(argv[1:])
     parser = argparse.ArgumentParser(description="BNP AutoTune: offline X step-response analysis; no hardware control.")
+    parser.epilog = "For the supervised V0.2 pattern tuner use bnp-autotune pattern --help."
     parser.add_argument("csv", type=Path, help="CSV containing one commanded X step")
     parser.add_argument("--metadata", type=Path, help="JSON metadata (default: same-stem .json if present)")
     parser.add_argument("--output-dir", type=Path, help="Report folder (default: reports/<CSV stem>)")

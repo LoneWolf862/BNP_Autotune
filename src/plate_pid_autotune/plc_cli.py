@@ -6,6 +6,7 @@ import json
 import sys
 from pathlib import Path
 
+from .pattern import record_pattern
 from .plc_record import record
 from .plc_trial import fetch, identity, status, step
 
@@ -59,6 +60,10 @@ def main(argv=None):
                      default=CANDIDATE_TAGS[:4])
     rec.add_argument("--duration", type=float, required=True, help="Recording duration in seconds")
     rec.add_argument("--period", type=float, required=True, help="Requested PC polling interval in seconds")
+    pattern = commands.add_parser("pattern-record", help="Observe the V0.2 SW_6 pattern, tuning and permits")
+    pattern.add_argument("--duration", type=float, default=90, help="Seconds of observation (default 90)")
+    pattern.add_argument("--period", type=float, default=.05, help="PC polling period in seconds (default .05)")
+    pattern.add_argument("--legs", type=int, help="Finish early after this many X legs exit to the next Y target")
     commands.add_parser("status", help="Read the BNP trial interface state and local arm ID")
     run = commands.add_parser("step", help="Submit one X step to a locally armed PLC")
     run.add_argument("--arm-id", type=int, required=True)
@@ -67,7 +72,7 @@ def main(argv=None):
                      help="Apply these four X settings before the baseline period")
     get = commands.add_parser("fetch", help="Retrieve one completed or aborted PLC recording")
     get.add_argument("--arm-id", type=int, required=True)
-    for cmd in (get, rec):
+    for cmd in (get, rec, pattern):
         cmd.add_argument("--out", type=Path, required=True, help="New raw trial directory")
         cmd.add_argument("--unit", help="Verified position unit shared by both axes")
         cmd.add_argument("--project-revision", help="Identifier for the running Studio project")
@@ -84,6 +89,10 @@ def main(argv=None):
                 return probe(plc, args.tags or CANDIDATE_TAGS)
             if args.command == "test-write":
                 verify_scratch(plc, args.value)
+            elif args.command == "pattern-record":
+                count = record_pattern(plc, args.out, args.duration, args.period, args.unit,
+                                       args.project_revision, args.legs)
+                print(f"Saved {count} PC-timed SW_6 pattern observations to {args.out}")
             elif args.command == "record":
                 count = record(plc, args.tags, args.out, args.duration, args.period,
                                args.unit, args.project_revision)

@@ -176,7 +176,7 @@ class TestPLC(unittest.TestCase):
         tags = ["X_ref", "X_pos", "Y_ref", "Y_pos"]
         self.plc.tags.update(dict.fromkeys(tags, 0))
         self.plc.tags["Y_ref"] = 16777217
-        with patch("plate_pid_autotune.plc_record.time.monotonic",
+        with patch("plate_pid_autotune.plc_record.time.perf_counter",
                    side_effect=[0, 0, 0, 0.25, 0.26, 0.30, 0.33]), \
              patch("plate_pid_autotune.plc_record.time.sleep") as sleep:
             self.assertEqual(record(self.plc, tags, self.out, 0.4, 0.1), 2)

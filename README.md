@@ -1,14 +1,16 @@
 # BNP AutoTune
 
-Python tools to measure and tune a two-axis ball-and-plate rig controlled by an Allen-Bradley CompactLogix 5380 with 5069-IF8 and 5069-OF4 modules. Each position loop requests a servo angle through command voltage. The reviewed X/Y routines show proportional and filtered derivative paths. The first experiment steps X with the current stable gains, holds Y fixed and records both coordinates.
+Python tools to measure and tune a two-axis ball-and-plate rig controlled by an Allen-Bradley CompactLogix 5380 with 5069-IF8 and 5069-OF4 modules. Each position loop requests a servo angle through command voltage. The V0.2 export shows proportional, integral and filtered derivative paths on both axes. The first experiment steps X with the existing gains, holds the Y reference fixed and records both coordinates.
 
 ## Start at the rig
 
+For the V0.2 project, use the [supervised pattern tuner](docs/PATTERN_TUNING.md) to record the existing Auto pattern, score its X-only leg and compare bounded one-gain candidates. Baseline recording works with the exported PLC logic. Applying a gain proposal requires the local approval and operating limits described in the guide.
+
 1. Follow the [Ethernet and tag commissioning guide](docs/COMMISSIONING.md) to connect this PC, read tags with `bnp-plc probe` and capture an operator-commanded step with `bnp-plc record`. Python uses the free pycomm3 driver. Studio 5000 stays on the school workstation.
 2. Implement the [one-step interface](docs/PLC_TRIAL.md) on the school workstation for PLC-timed acquisition. The PC commands `status`, `step` and `fetch` support a locally armed trial, optional X gain and filter changes, and a frozen two-axis recording. Hardware commissioning is pending.
-3. Analyze a complete recording with `bnp-autotune` as below. Compare repeatable large steps by settling time, overshoot and Y disturbance before introducing a gain optimizer.
+3. Analyze a dedicated single-step recording with `bnp-autotune` as below. For a whole SW_6 capture, use `bnp-autotune pattern score` and `pattern next`.
 
-The eventual pattern has five target locations with three uninterrupted seconds inside the agreed position tolerance at each. The minimum dwell time is 15 seconds. Faster travel and settling reduce the time above that floor. The target coordinates, two-axis tolerance and timing start/finish rules still need to be recorded.
+The SW_6 pattern has five target locations and a three-second dwell at each. The minimum total dwell time is 15 seconds. Faster travel and settling reduce the time above that floor. The pattern tuner measures one repeatable X leg using the chart's two-axis tolerance. Final validation still needs a complete pattern run with agreed start and finish events.
 
 ## Run the analyzer
 
@@ -70,6 +72,6 @@ The [reviewed controller screenshots](docs/PLC_INTEGRATION.md) establish `positi
 
 ## CSE 310 and later research
 
-Repeated-trial comparison and bounded gain search follow on-rig commissioning. The existing analyzer exports retain the quantitative results needed for later course and optimization work.
+The supervised pattern search compares repeated legs at one X parameter setting at a time. Full-pattern optimization and hardware validation of gain changes remain open.
 
 Repository: `LoneWolf862/BNP_Autotune`. The existing Python package/import name `plate_pid_autotune` is retained for compatibility. No license has been selected.

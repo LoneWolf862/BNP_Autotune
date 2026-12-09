@@ -95,8 +95,9 @@
       <ol class="flow" aria-label="Gain approval sequence">
         <li><code>StageXKp = 1</code></li><li><code>Review StagedXKp</code></li><li><code class="focus">Status 2 · press PB_Start</code></li><li><code>Status 3 · read X_kp</code></li>
       </ol>
-      <h3 id="gain-code">Routine body for Studio 5000</h3>
-      <div class="copybar"><button id="copy-gain" type="button" data-copy-target="gain-st" data-copy-result="gain-copy-result">Copy Trial_ApproveXKp</button><span id="gain-copy-result" role="status"></span></div>
+      <h3 id="gain-code">Paste into <code>MainProgram → Trial_ApproveXKp</code></h3>
+      <p>Replace the entire pending routine body. Check that line 1 begins <code>(* MainProgram / Trial_ApproveXKp.</code> and the first executable line is <code>IF S:FS THEN</code>.</p>
+      <div class="copybar"><button id="copy-gain" type="button" data-copy-target="gain-st" data-copy-result="gain-copy-result" data-routine="Trial_ApproveXKp">Copy Trial_ApproveXKp</button><a href="Trial_ApproveXKp.st">Plain-text file · Trial_ApproveXKp.st</a><span id="gain-copy-result" role="status"></span></div>
       <textarea id="gain-st" readonly wrap="off" spellcheck="false" aria-label="Full Trial_ApproveXKp Structured Text">(* MainProgram / Trial_ApproveXKp. Trial_Command runs immediately before this routine. *)
 IF S:FS THEN
     StageXKp := 0;
@@ -266,7 +267,7 @@ END_IF;</textarea>
   <section id="body" aria-labelledby="body-title">
     <h2 id="body-title">Full Structured Text · <code>Trial_AcceptX</code></h2>
     <p>Create the tags listed below first. Paste this entire body into <b>MainProgram → Trial_AcceptX</b>, then run <b>Verify Project</b> on the Studio 5000 workstation. The code uses the existing arm latch and the local permit and recorder signals described below.</p>
-    <div class="copybar"><button id="copy-st" type="button" data-copy-target="st-body" data-copy-result="copy-result">Copy full routine</button><span id="copy-result" role="status"></span></div>
+    <div class="copybar"><button id="copy-st" type="button" data-copy-target="st-body" data-copy-result="copy-result" data-routine="Trial_AcceptX">Copy Trial_AcceptX</button><span id="copy-result" role="status"></span></div>
     <textarea id="st-body" readonly wrap="off" spellcheck="false" aria-label="Complete Trial_AcceptX routine body">(* Trial_AcceptX - MainProgram, baseline X step, interface version 1.
    Call every scan after Trial_Command and before Y_PID. *)
 WorkStatus[0] := 1;
@@ -553,13 +554,14 @@ PostFilter    REAL</pre>
     button.addEventListener("click", async () => {
       const body = document.getElementById(button.dataset.copyTarget);
       const result = document.getElementById(button.dataset.copyResult);
+      const routine = button.dataset.routine;
       try {
         await navigator.clipboard.writeText(body.value);
-        result.textContent = "Full routine copied.";
+        result.textContent = routine + " copied.";
       } catch {
         body.focus();
         body.select();
-        result.textContent = "Full routine selected. Press Ctrl+C to copy.";
+        result.textContent = "Press Ctrl+C now to copy the selected " + routine + " text.";
       }
     });
   });

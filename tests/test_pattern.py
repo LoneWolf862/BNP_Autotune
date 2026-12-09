@@ -1,7 +1,9 @@
 """Fabricated tag streams exercise the chart tuner without a driver or motion."""
 import csv
+import html
 import json
 from pathlib import Path
+import re
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -15,6 +17,17 @@ from plate_pid_autotune.pattern_tune import candidate, plc_real, recommend
 
 
 class PatternTests(unittest.TestCase):
+    def test_gain_whiteboard_copies_the_standalone_routine(self):
+        folder = Path(__file__).resolve().parents[1] / "docs" / "controller"
+        page = (folder / "diagram.html").read_text(encoding="utf-8")
+        button = re.search(r'<button id="copy-gain"[^>]*data-copy-target="([^"]+)"', page)
+        self.assertIsNotNone(button)
+        field = re.search(r'<textarea id="' + re.escape(button[1]) + r'"[^>]*>(.*?)</textarea>', page, re.S)
+        self.assertIsNotNone(field)
+        routine = (folder / "Trial_ApproveXKp.st").read_text(encoding="utf-8")
+        self.assertEqual(html.unescape(field[1]).strip(), routine.strip())
+        self.assertTrue(routine.startswith("(* MainProgram / Trial_ApproveXKp."))
+
     def setUp(self):
         self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
